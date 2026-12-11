@@ -1,6 +1,12 @@
 import React from 'react';
 import {StyleSheet, View, Dimensions} from 'react-native';
 import GamepadButton from './CustomGamepad/GamepadButton';
+import CustomTouchButton, {
+  getControlKey,
+  isCustomTouchButton,
+  isCustomTouchPad,
+} from './CustomGamepad/CustomTouchButton';
+import CustomTouchPad from './CustomGamepad/CustomTouchPad';
 import DPadView from './DPadView';
 import AnalogStick from '../components/AnalogStick';
 import {getSettings as getLocalSettings} from '../store/settingStore';
@@ -297,10 +303,31 @@ const CustomVirtualGamepad: React.FC<Props> = ({
               </View>
             );
           }
+        } else if (isCustomTouchPad(button)) {
+          return (
+            <CustomTouchPad
+              key={getControlKey(button)}
+              control={button}
+              opacity={opacity}
+              style={[styles.customButton, {top: button.y, left: button.x}]}
+              onStickMove={handleStickMove}
+            />
+          );
+        } else if (isCustomTouchButton(button)) {
+          return (
+            <CustomTouchButton
+              key={getControlKey(button)}
+              control={button}
+              opacity={opacity}
+              style={[styles.customButton, {top: button.y, left: button.x}]}
+              onPressIn={handlePressIn}
+              onPressOut={handlePressOut}
+            />
+          );
         } else {
           return (
             <GamepadButton
-              key={button.name}
+              key={getControlKey(button)}
               name={button.name}
               scale={button.scale}
               style={[
@@ -332,6 +359,10 @@ const styles = StyleSheet.create({
     opacity: 0.5,
     position: 'absolute',
     zIndex: 10,
+  },
+  customButton: {
+    position: 'absolute',
+    zIndex: 11,
   },
   leftJs: {
     width: 120,

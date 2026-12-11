@@ -5,6 +5,9 @@ import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import androidx.core.content.ContextCompat;
@@ -28,6 +31,27 @@ public class AnalogStickView extends CustomView {
     private TouchTracker touchTracker;
     private Vector center;
     private Vector handlePosition = new Vector(0f, 0f);
+    private boolean hideVisuals = false;
+    private boolean touchpadMode = false;
+    private float touchpadSensitivity = 1.0f;
+    private long lastTouchpadMoveMs = 0L;
+    private long lastTouchpadEmitMs = 0L;
+    private float smoothVx = 0f;
+    private float smoothVy = 0f;
+    private final Handler touchpadIdleHandler = new Handler(Looper.getMainLooper());
+    private final Runnable touchpadIdleReset = new Runnable() {
+        @Override
+        public void run() {
+            if (touchpadMode) {
+                smoothVx = 0f;
+                smoothVy = 0f;
+                if (state.x != 0f || state.y != 0f) {
+                    lastTouchpadEmitMs = 0L;
+                    setState(new Vector(0f, 0f));
+                }
+            }
+        }
+    };
 
     public interface StateChangedCallback {
         void onStateChanged(Vector state);
@@ -113,6 +137,19 @@ public class AnalogStickView extends CustomView {
         invalidate();
     }
 
+    public void setHideVisuals(boolean hideVisuals) {
+        this.hideVisuals = hideVisuals;
+        invalidate();
+    }
+
+    public void setTouchpadMode(boolean touchpadMode) {
+        this.touchpadMode = touchpadMode;
+    }
+
+    public void setTouchpadSensitivity(float sensitivity) {
+        this.touchpadSensitivity = Math.max(0.2f, sensitivity);
+    }
+
     public float getRadius() {
         return radius;
     }
@@ -156,6 +193,10 @@ public class AnalogStickView extends CustomView {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
 
+        if (hideVisuals) {
+            return;
+        }
+
         if (center != null) {
             float circleRadius = radius + handleRadius;
 
@@ -186,6 +227,63 @@ public class AnalogStickView extends CustomView {
 
     private void updateState(Vector position) {
         if (radius <= 0f) {
+            return;
+        }
+
+        if (touchpadMode) {
+            touchpadIdleHandler.removeCallbacks(touchpadIdleReset);
+            if (position == null) {
+                center = null;
+                smoothVx = 0f;
+                smoothVy = 0f;
+                lastTouchpadMoveMs = 0L;
+                lastTouchpadEmitMs = 0L;
+                setState(new Vector(0f, 0f));
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            if (center == null) {
+                center = position;
+                smoothVx = 0f;
+                smoothVy = 0f;
+                lastTouchpadMoveMs = now;
+                lastTouchpadEmitMs = 0L;
+                setState(new Vector(0f, 0f));
+                return;
+            }
+
+            float density = Math.max(1f, getResources().getDisplayMetrics().density);
+            float dxDp = (position.x - center.x) / density;
+            float dyDp = (position.y - center.y) / density;
+            center = position;
+
+            long dt = Math.max(4L, Math.min(64L, now - lastTouchpadMoveMs));
+            lastTouchpadMoveMs = now;
+
+            float instVx = (dxDp * 16f) / dt;
+            float instVy = (dyDp * 16f) / dt;
+            float alpha = 0.45f;
+            smoothVx = smoothVx * (1f - alpha) + instVx * alpha;
+            smoothVy = smoothVy * (1f - alpha) + instVy * alpha;
+
+            float rawX = (smoothVx * touchpadSensitivity) / 18f;
+            float rawY = (smoothVy * touchpadSensitivity) / 18f;
+            float mag = (float) Math.hypot(rawX, rawY);
+
+            float outX = 0f;
+            float outY = 0f;
+            if (mag > 0.03f) {
+                float scaledMag = Math.min(1f, 0.16f + 0.84f * mag);
+                float factor = scaledMag / mag;
+                outX = rawX * factor;
+                outY = rawY * factor;
+            }
+
+            if (now - lastTouchpadEmitMs >= 16L) {
+                lastTouchpadEmitMs = now;
+                setState(new Vector(outX, outY));
+            }
+            touchpadIdleHandler.postDelayed(touchpadIdleReset, 45);
             return;
         }
 

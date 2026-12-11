@@ -37,6 +37,21 @@ public class AnalogStickViewManager extends SimpleViewManager<AnalogStickView> {
         view.setHandleRadius(handleRadius);
     }
 
+    @ReactProp(name = "hideVisuals", defaultBoolean = false)
+    public void setHideVisuals(AnalogStickView view, boolean hideVisuals) {
+        view.setHideVisuals(hideVisuals);
+    }
+
+    @ReactProp(name = "touchpadMode", defaultBoolean = false)
+    public void setTouchpadMode(AnalogStickView view, boolean touchpadMode) {
+        view.setTouchpadMode(touchpadMode);
+    }
+
+    @ReactProp(name = "touchpadSensitivity", defaultFloat = 1.0f)
+    public void setTouchpadSensitivity(AnalogStickView view, float sensitivity) {
+        view.setTouchpadSensitivity(sensitivity);
+    }
+
     @Nullable
     @Override
     public Map<String, Object> getExportedCustomBubblingEventTypeConstants() {

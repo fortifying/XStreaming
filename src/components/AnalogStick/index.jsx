@@ -6,6 +6,9 @@ const RNAnalogStick = requireNativeComponent('AnalogStickView');
 const AnalogStick = ({
   radius = 150,
   handleRadius = 100,
+  hideVisuals = false,
+  touchpadMode = false,
+  touchpadSensitivity = 1.0,
   onStickChange,
   ...props
 }) => {
@@ -23,6 +26,9 @@ const AnalogStick = ({
       {...props}
       radius={radius}
       handleRadius={handleRadius}
+      hideVisuals={hideVisuals}
+      touchpadMode={touchpadMode}
+      touchpadSensitivity={touchpadSensitivity}
       onAnalogStickChange={handleAnalogStickChange}
     />
   );
