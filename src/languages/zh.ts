@@ -784,5 +784,18 @@ export default {
       '由于长时间无操作，当前会话已断开。',
     'You will be disconnected soon due to inactivity':
       '由于长时间无操作，您即将断开连接',
+    'Game details': '关于此游戏',
+    Publisher: '发行商',
+    'Release date': '发行日期',
+    Input: '输入方式',
+    Rating: '年龄分级',
+    'Controller & Touch': '手柄与触控',
+    Screenshots: '游戏截图',
+    'See all': '查看全部',
+    'Add to favorites': '添加到收藏',
+    Favorited: '已收藏',
+    'Buy to Play': '购买后游玩',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': '观看广告开始云游戏',
   },
 };

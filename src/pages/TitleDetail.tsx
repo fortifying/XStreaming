@@ -50,7 +50,10 @@ import {
   getTitleStreamingId,
   saveTitleShortcutSnapshot,
 } from '../store/shortcutStore';
-import {useGamepadNavigation} from '../utils/useGamepadNavigation';
+import {
+  useGamepadConnectedState,
+  useGamepadNavigation,
+} from '../utils/useGamepadNavigation';
 import {debugFactory} from '../utils/debug';
 import {storage} from '../store/mmkv';
 import {
@@ -224,7 +227,14 @@ function TitleDetail({navigation, route}: any) {
     index: number;
     token: number;
   } | null>(null);
+  const hasGamepadConnected = useGamepadConnectedState();
   const [gamepadFocusVisible, setGamepadFocusVisible] = React.useState(false);
+
+  React.useEffect(() => {
+    if (hasGamepadConnected) {
+      setGamepadFocusVisible(true);
+    }
+  }, [hasGamepadConnected]);
   const scrollViewRef = React.useRef<ScrollView>(null);
   const screenshotsOffsetRef = React.useRef(0);
   const [showStoreModal, setShowStoreModal] = React.useState(false);
@@ -567,7 +577,20 @@ function TitleDetail({navigation, route}: any) {
   }, [isNotOwned, canAddTitleShortcut]);
 
   useGamepadNavigation({
+    enabled: isScreenFocused && showUsbWarnModal,
+    priority: 20,
+    onSelect: () => {
+      setShowUsbWarnShowModal(false);
+      handleNavigateStream();
+    },
+    onBack: () => {
+      setShowUsbWarnShowModal(false);
+    },
+  });
+
+  useGamepadNavigation({
     enabled: isScreenFocused && !showUsbWarnModal && !!titleItem,
+    priority: 10,
     onLeft: () => {
       if (showStoreModal) {
         storeWebViewRef.current?.injectJavaScript(
@@ -1086,7 +1109,9 @@ function TitleDetail({navigation, route}: any) {
       baseMedia.inputSupport
         ? {
             label: t('Input', {defaultValue: 'Input'}),
-            value: baseMedia.inputSupport,
+            value: t(baseMedia.inputSupport, {
+              defaultValue: baseMedia.inputSupport,
+            }),
           }
         : null,
       ageRating

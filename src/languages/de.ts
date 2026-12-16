@@ -20,15 +20,20 @@ export default {
     'Login successful, refreshing login credentials...':
       'Anmeldung erfolgreich, Anmeldedaten werden aktualisiert...',
     'Checking login status...': 'Anmeldestatus wird geprüft...',
-    'Using saved login credentials...': 'Gespeicherte Anmeldedaten werden verwendet...',
+    'Using saved login credentials...':
+      'Gespeicherte Anmeldedaten werden verwendet...',
     'Getting device authorization...': 'Geräteautorisierung wird abgerufen...',
-    'Preparing login authorization...': 'Anmeldeautorisierung wird vorbereitet...',
+    'Preparing login authorization...':
+      'Anmeldeautorisierung wird vorbereitet...',
     'Completing login...': 'Anmeldung wird abgeschlossen...',
-    'Exchanging authorization code...': 'Autorisierungscode wird ausgetauscht...',
+    'Exchanging authorization code...':
+      'Autorisierungscode wird ausgetauscht...',
     'Refreshing user token...': 'Benutzertoken wird aktualisiert...',
-    'Refreshing Xbox authorization...': 'Xbox-Autorisierung wird aktualisiert...',
+    'Refreshing Xbox authorization...':
+      'Xbox-Autorisierung wird aktualisiert...',
     'Refreshing login credentials...': 'Anmeldedaten werden aktualisiert...',
-    'Getting streaming credentials...': 'Streaming-Anmeldedaten werden abgerufen...',
+    'Getting streaming credentials...':
+      'Streaming-Anmeldedaten werden abgerufen...',
     'Getting web credentials...': 'Web-Anmeldedaten werden abgerufen...',
     'Getting authorization code...': 'Autorisierungscode wird abgerufen...',
     'Waiting for authorization...': 'Warten auf die Autorisierung...',
@@ -274,7 +279,8 @@ export default {
     Default: 'Standard',
     SDL: 'SDL',
     GamepadTestTitle: 'Gamepad-Test',
-    GamepadTestDescription: 'Tasten, Sticks, Trigger und Vibration des aktuellen Gamepads testen',
+    GamepadTestDescription:
+      'Tasten, Sticks, Trigger und Vibration des aktuellen Gamepads testen',
     GamepadKernelTitle: 'Aktueller Kernel',
     GamepadTestRumble: 'Vibration testen',
     GamepadTestButtons: 'Tasten',
@@ -545,6 +551,7 @@ export default {
     LsfgFileRequired: 'Diese LSFG-Einstellung benötigt {{file}}. Importiere die Datei vor dem Aktivieren oder Speichern.',
     GoToImport: 'Jetzt importieren',
     LosslessDllImportUnavailable: 'Der DLL-Import ist auf diesem Gerät nicht verfügbar.',
+    LosslessDllImportTitle: 'Lossless.dll importieren',
     fsr_sharpness_title: 'FSR sharpness',
     fsr_sharpness_desc: 'Adjust FSR sharpness',
     'FSR started': 'FSR gestartet',
@@ -658,5 +665,18 @@ export default {
       'Deine Sitzung wurde wegen Inaktivität getrennt.',
     'You will be disconnected soon due to inactivity':
       'Du wirst bald wegen Inaktivität getrennt',
+    'Game details': 'Über dieses Spiel',
+    Publisher: 'Herausgeber',
+    'Release date': 'Veröffentlichungsdatum',
+    Input: 'Eingabe',
+    Rating: 'Altersfreigabe',
+    'Controller & Touch': 'Controller & Touch',
+    Screenshots: 'Screenshots',
+    'See all': 'Alle anzeigen',
+    'Add to favorites': 'Zu Favoriten hinzufügen',
+    Favorited: 'Favorisiert',
+    'Buy to Play': 'Zum Spielen kaufen',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': 'Cloud-Spiel mit Werbung starten',
   },
 };

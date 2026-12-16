@@ -143,8 +143,7 @@ export default {
     PoweredOnSentText: '전원 켜기 명령 전송됨',
     PoweredOffSentText: '전원 끄기 명령 전송됨',
     Theme: '테마',
-    'Set the app theme to take effect on the next launch':
-      '앱 테마 전환',
+    'Set the app theme to take effect on the next launch': '앱 테마 전환',
     'Theme primary color': '테마 기본 색상',
     'Choose app primary color, takes effect on next launch':
       '앱 테마 색상 사용자 지정',
@@ -504,6 +503,7 @@ export default {
     LsfgFileRequired: '이 LSFG 설정에는 {{file}}이 필요합니다. 활성화하거나 저장하기 전에 가져오세요.',
     GoToImport: '지금 가져오기',
     LosslessDllImportUnavailable: '이 기기에서는 DLL 가져오기를 사용할 수 없습니다.',
+    LosslessDllImportTitle: 'Lossless.dll 가져오기',
     fsr_sharpness_title: 'FSR 선명도',
     fsr_sharpness_desc: '선명도 조절',
     'FSR started': 'FSR 시작됨',
@@ -608,5 +608,18 @@ export default {
       '비활성 상태로 인해 연결이 해제되었습니다.',
     'You will be disconnected soon due to inactivity':
       '비활성 상태로 인해 곧 연결이 해제됩니다',
+    'Game details': '게임 정보',
+    Publisher: '배급사',
+    'Release date': '출시일',
+    Input: '입력',
+    Rating: '연령 등급',
+    'Controller & Touch': '컨트롤러 및 터치',
+    Screenshots: '스크린샷',
+    'See all': '모두 보기',
+    'Add to favorites': '즐겨찾기에 추가',
+    Favorited: '즐겨찾기됨',
+    'Buy to Play': '구매 후 플레이',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': '광고 포함 클라우드 게임 시작',
   },
 };

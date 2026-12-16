@@ -726,5 +726,18 @@ export default {
       '由於長時間無操作，目前工作階段已中斷連線。',
     'You will be disconnected soon due to inactivity':
       '由於長時間無操作，您即將中斷連線',
+    'Game details': '關於此遊戲',
+    Publisher: '發行商',
+    'Release date': '發行日期',
+    Input: '輸入方式',
+    Rating: '年齡分級',
+    'Controller & Touch': '手把與觸控',
+    Screenshots: '遊戲截圖',
+    'See all': '檢視全部',
+    'Add to favorites': '新增至最愛',
+    Favorited: '已收藏',
+    'Buy to Play': '購買後遊玩',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': '觀看廣告開始雲端遊戲',
   },
 };

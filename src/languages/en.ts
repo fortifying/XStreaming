@@ -859,5 +859,18 @@ export default {
       'Your session was disconnected due to inactivity.',
     'You will be disconnected soon due to inactivity':
       'You will be disconnected soon due to inactivity',
+    'Game details': 'About this game',
+    Publisher: 'Publisher',
+    'Release date': 'Release Date',
+    Input: 'Input',
+    Rating: 'Age Rating',
+    'Controller & Touch': 'Controller & Touch',
+    Screenshots: 'Screenshots',
+    'See all': 'See all',
+    'Add to favorites': 'Add to favorites',
+    Favorited: 'Favorited',
+    'Buy to Play': 'Buy to Play',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': 'Start cloud game with ads',
   },
 };

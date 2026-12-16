@@ -38,7 +38,8 @@ export default {
     'Login successful, refreshing login credentials...':
       'Berhasil masuk, menyegarkan kredensial login...',
     'Checking login status...': 'Memeriksa status login...',
-    'Using saved login credentials...': 'Menggunakan kredensial login tersimpan...',
+    'Using saved login credentials...':
+      'Menggunakan kredensial login tersimpan...',
     'Getting device authorization...': 'Mendapatkan otorisasi perangkat...',
     'Preparing login authorization...': 'Menyiapkan otorisasi login...',
     'Completing login...': 'Menyelesaikan login...',
@@ -66,7 +67,8 @@ export default {
     'Login has expired or not logged in, please log in again':
       'Sesi login telah kedaluwarsa atau belum masuk. Silakan masuk kembali.',
     AuthFailDesc: 'Autentikasi gagal. Silakan masuk kembali. Error:',
-    XalAuthFailDesc: 'Autentikasi XAL gagal. Silakan coba masuk via MSAL. Error:',
+    XalAuthFailDesc:
+      'Autentikasi XAL gagal. Silakan coba masuk via MSAL. Error:',
     'Loading...': 'Memuat...',
     'Start stream': 'Mulai streaming',
     'Power on and start stream': 'Nyalakan konsol & mulai streaming',
@@ -77,7 +79,8 @@ export default {
     'Toggle Performance': 'Tampilkan/sembunyikan performa',
     'Toggle Virtual Gamepad': 'Tampilkan/sembunyikan kontroler virtual',
     'Take Screenshot': 'Ambil Tangkapan Layar',
-    'Screenshot saved to Pictures/XStreaming': 'Tangkapan layar tersimpan di Pictures/XStreaming',
+    'Screenshot saved to Pictures/XStreaming':
+      'Tangkapan layar tersimpan di Pictures/XStreaming',
     'Press Nexus': 'Tekan tombol Nexus',
     'Long press Nexus': 'Tahan tombol Nexus',
     Disconnect: 'Putuskan koneksi',
@@ -175,10 +178,12 @@ export default {
       'Pilih dari palet warna siap pakai untuk keterbacaan terbaik',
     'Signal server': 'Server sinyal',
     'Virtual gamepad': 'Kontroler virtual',
-    'Always display the virtual gamepad': 'Selalu tampilkan kontroler virtual di layar',
+    'Always display the virtual gamepad':
+      'Selalu tampilkan kontroler virtual di layar',
     'Select gamepad kernal, you can not use virtual gamepad in Web kernal':
       'Pilih kernel kontroler. Kontroler virtual tidak dapat digunakan pada kernel Web.',
-    'Config opacity of virtual gamepad': 'Atur tingkat transparansi tombol virtual',
+    'Config opacity of virtual gamepad':
+      'Atur tingkat transparansi tombol virtual',
     'Display settings': 'Pengaturan tampilan',
     'Set parameters such as screen clarity and saturation':
       'Sesuaikan parameter visual seperti kejernihan layar dan saturasi warna',
@@ -344,17 +349,21 @@ export default {
     gyroTitle: 'Aktifkan giroskop',
     gyroDesc:
       'Gunakan sensor giroskop perangkat/kontroler untuk mengontrol pergerakan bidikan stick kanan (aiming).',
-    gyroTips: 'Sensor giroskop pada kontroler fisik hanya didukung pada Android 12+',
+    gyroTips:
+      'Sensor giroskop pada kontroler fisik hanya didukung pada Android 12+',
     gyroTypeTitle: 'Metode pemicu giroskop',
-    gyroTypeDesc: 'Pilih apakah giroskop aktif saat menekan LT/LB atau selalu aktif (global).',
+    gyroTypeDesc:
+      'Pilih apakah giroskop aktif saat menekan LT/LB atau selalu aktif (global).',
     'LT press': 'Tekan LT',
     'LB press': 'Tekan LB',
     'LT/LB press': 'Tekan LT atau LB',
     Global: 'Selalu aktif (Global)',
     gyroSenTitleX: 'Sensitivitas sumbu X giroskop',
-    gyroSenDescX: 'Sesuaikan sensitivitas horizontal (sumbu X) pergerakan giroskop',
+    gyroSenDescX:
+      'Sesuaikan sensitivitas horizontal (sumbu X) pergerakan giroskop',
     gyroSenTitleY: 'Sensitivitas sumbu Y giroskop',
-    gyroSenDescY: 'Sesuaikan sensitivitas vertikal (sumbu Y) pergerakan giroskop',
+    gyroSenDescY:
+      'Sesuaikan sensitivitas vertikal (sumbu Y) pergerakan giroskop',
     byorg:
       'Game ini adalah game milik pribadi, bukan bagian dari katalog langganan XGPU. Pastikan Anda telah membeli game ini di akun Anda.',
     compatibleWarn:
@@ -411,9 +420,12 @@ export default {
     'Modify controller response rate':
       'Sesuaikan frekuensi pembaruan input kontroler untuk respons lebih cepat',
     'Connecting...': 'Menghubungkan...',
-    'In queue: ~{{min}} min wait': 'Dalam antrean: perkiraan tunggu ~{{min}} menit',
-    'In queue: less than a minute...': 'Dalam antrean: kurang dari satu menit...',
-    'In queue, waiting for available server...': 'Dalam antrean, menunggu server tersedia...',
+    'In queue: ~{{min}} min wait':
+      'Dalam antrean: perkiraan tunggu ~{{min}} menit',
+    'In queue: less than a minute...':
+      'Dalam antrean: kurang dari satu menit...',
+    'In queue, waiting for available server...':
+      'Dalam antrean, menunggu server tersedia...',
     'Allocating cloud server...': 'Mengalokasikan server cloud...',
     'Ready to connect, authenticating...': 'Siap terhubung, mengautentikasi...',
     'Position in queue: {{pos}}': 'Posisi antrean: {{pos}}',
@@ -469,7 +481,8 @@ export default {
     'Device rumble': 'Getaran perangkat',
     supported: 'Didukung',
     unsupported: 'Tidak didukung',
-    lowThanAndroid12: 'Perangkat dengan Android di bawah versi 12 belum didukung',
+    lowThanAndroid12:
+      'Perangkat dengan Android di bawah versi 12 belum didukung',
     Controllers: 'Kontroler terhubung',
     Name: 'Nama',
     Rumble: 'Getaran',
@@ -580,6 +593,7 @@ export default {
     LsfgFileRequiredTitle: 'File model LSFG diperlukan',
     LsfgFileRequired: 'Pengaturan LSFG ini memerlukan {{file}}. Impor sebelum mengaktifkan atau menyimpan.',
     GoToImport: 'Impor sekarang',
+    LosslessDllImportTitle: 'Impor Lossless.dll',
     LosslessDllImportUnavailable: 'Impor DLL tidak tersedia di perangkat ini.',
     fsr_sharpness_title: 'Ketajaman FSR',
     fsr_sharpness_desc: 'Atur tingkat ketajaman peningkatan visual FSR',
@@ -773,5 +787,17 @@ export default {
       'Sesi Anda terputus karena tidak ada aktivitas.',
     'You will be disconnected soon due to inactivity':
       'Anda akan segera terputus karena tidak ada aktivitas',
+    'Game details': 'Tentang game ini',
+    Publisher: 'Penerbit',
+    'Release date': 'Tanggal Rilis',
+    Input: 'Kontrol',
+    Rating: 'Batas Usia',
+    'Controller & Touch': 'Kontroler & Sentuh',
+    Screenshots: 'Tangkapan Layar',
+    'See all': 'Lihat semua',
+    'Add to favorites': 'Tambah ke Favorit',
+    Favorited: 'Favorit',
+    'Buy to Play': 'Beli untuk Bermain',
+    'Game Pass': 'Game Pass',
   },
 };
