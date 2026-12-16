@@ -63,7 +63,7 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
 
   useGamepadNavigation({
     enabled: viewerIndex !== null,
-    priority: 20,
+    priority: 25,
     onLeft: () => {
       if (viewerIndex === null) {
         return;

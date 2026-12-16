@@ -74,7 +74,8 @@ export default {
     'Toggle Performance': '显示/隐藏性能信息',
     'Toggle Virtual Gamepad': '显示/隐藏虚拟手柄',
     'Take Screenshot': '截取屏幕',
-    'Screenshot saved to Pictures/XStreaming': '截图已保存至 Pictures/XStreaming',
+    'Screenshot saved to Pictures/XStreaming':
+      '截图已保存至 Pictures/XStreaming',
     'Press Nexus': '按下西瓜键',
     'Long press Nexus': '长按西瓜键',
     Disconnect: '断开连接',
@@ -393,7 +394,8 @@ export default {
     'Connecting...': '正在连接...',
     'In queue: ~{{min}} min wait': '排队中: 预计还需 ~{{min}} 分钟',
     'In queue: less than a minute...': '排队中: 预计还需不足 1 分钟...',
-    'In queue, waiting for available server...': '排队中，正在等待可用服务器...',
+    'In queue, waiting for available server...':
+      '排队中，正在等待可用服务器...',
     'Allocating cloud server...': '正在分配云端服务器...',
     'Ready to connect, authenticating...': '已就绪，正在进行身份验证...',
     'Position in queue: {{pos}}': '队列位置: {{pos}}',
@@ -637,5 +639,18 @@ export default {
       '由于长时间无操作，当前会话已断开。',
     'You will be disconnected soon due to inactivity':
       '由于长时间无操作，您即将断开连接',
+    'Game details': '关于此游戏',
+    Publisher: '发行商',
+    'Release date': '发行日期',
+    Input: '输入方式',
+    Rating: '年龄分级',
+    'Controller & Touch': '手柄与触控',
+    Screenshots: '游戏截图',
+    'See all': '查看全部',
+    'Add to favorites': '添加到收藏',
+    Favorited: '已收藏',
+    'Buy to Play': '购买后游玩',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': '观看广告开始云游戏',
   },
 };

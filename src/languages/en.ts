@@ -76,7 +76,8 @@ export default {
     'Toggle Performance': 'Show/hide performance',
     'Toggle Virtual Gamepad': 'Show/hide virtual gamepad',
     'Take Screenshot': 'Take Screenshot',
-    'Screenshot saved to Pictures/XStreaming': 'Screenshot saved to Pictures/XStreaming',
+    'Screenshot saved to Pictures/XStreaming':
+      'Screenshot saved to Pictures/XStreaming',
     'Press Nexus': 'Press Nexus',
     'Long press Nexus': 'Long press Nexus',
     Disconnect: 'Disconnect',
@@ -409,9 +410,11 @@ export default {
     'Connecting...': 'Connecting...',
     'In queue: ~{{min}} min wait': 'In queue: ~{{min}} min wait',
     'In queue: less than a minute...': 'In queue: less than a minute...',
-    'In queue, waiting for available server...': 'In queue, waiting for available server...',
+    'In queue, waiting for available server...':
+      'In queue, waiting for available server...',
     'Allocating cloud server...': 'Allocating cloud server...',
-    'Ready to connect, authenticating...': 'Ready to connect, authenticating...',
+    'Ready to connect, authenticating...':
+      'Ready to connect, authenticating...',
     'Position in queue: {{pos}}': 'Position in queue: {{pos}}',
     'Estimated wait: ~{{min}} min': 'Estimated wait: ~{{min}} min',
     'Estimated wait: < 1 min': 'Estimated wait: < 1 min',
@@ -499,7 +502,8 @@ export default {
     LosslessDllImportDesc:
       'Prepare a legally obtained file named Lossless.dll and import it once. It is stored in app-private storage and does not need to be imported again on each launch.',
     ImportLosslessDll: 'Import DLL',
-    LosslessDllImported: 'Lossless.dll is imported and frame interpolation is ready to use.',
+    LosslessDllImported:
+      'Lossless.dll is imported and frame interpolation is ready to use.',
     LosslessDllNotImported: 'Lossless.dll has not been imported.',
     LosslessDllImportSuccess: 'Lossless.dll imported successfully.',
     LosslessDllImportFailed: 'Failed to import Lossless.dll',
@@ -694,5 +698,18 @@ export default {
       'Your session was disconnected due to inactivity.',
     'You will be disconnected soon due to inactivity':
       'You will be disconnected soon due to inactivity',
+    'Game details': 'About this game',
+    Publisher: 'Publisher',
+    'Release date': 'Release Date',
+    Input: 'Input',
+    Rating: 'Age Rating',
+    'Controller & Touch': 'Controller & Touch',
+    Screenshots: 'Screenshots',
+    'See all': 'See all',
+    'Add to favorites': 'Add to favorites',
+    Favorited: 'Favorited',
+    'Buy to Play': 'Buy to Play',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': 'Start cloud game with ads',
   },
 };

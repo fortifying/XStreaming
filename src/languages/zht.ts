@@ -145,11 +145,9 @@ export default {
     PoweredOnSentText: '已傳送開機指令',
     PoweredOffSentText: '已傳送關機指令',
     Theme: '主題',
-    'Set the app theme to take effect on the next launch':
-      '切換APP主題',
+    'Set the app theme to take effect on the next launch': '切換APP主題',
     'Theme primary color': '主題主色',
-    'Choose app primary color, takes effect on next launch':
-      '自訂應用主題色',
+    'Choose app primary color, takes effect on next launch': '自訂應用主題色',
     'Choose from preset palette for best readability':
       '建議從預設調色盤中選擇，以獲得更好的可讀性',
     'Signal server': '信令伺服器',
@@ -523,9 +521,11 @@ export default {
     StreamForFreeWithAdsDesc:
       '限時體驗，透過雲端遊戲免費遊玩精選遊戲。適用條款與單次工作階段時長限制。',
     'Preview features': '預覽功能 (Xbox Insider)',
-    'Preview features description': '啟用 Xbox Insider 預覽功能（如含廣告的免費雲端遊戲串流）',
+    'Preview features description':
+      '啟用 Xbox Insider 預覽功能（如含廣告的免費雲端遊戲串流）',
     'Session report': '會話報告',
-    'Show session report after exiting game stream': '結束遊戲串流後顯示會話報告',
+    'Show session report after exiting game stream':
+      '結束遊戲串流後顯示會話報告',
     'Stream speed': '串流速率',
     'Timing variation': '時間變化',
     'Average / target FPS': '平均 / 目標幀率',
@@ -582,5 +582,18 @@ export default {
       '由於長時間無操作，目前工作階段已中斷連線。',
     'You will be disconnected soon due to inactivity':
       '由於長時間無操作，您即將中斷連線',
+    'Game details': '關於此遊戲',
+    Publisher: '發行商',
+    'Release date': '發行日期',
+    Input: '輸入方式',
+    Rating: '年齡分級',
+    'Controller & Touch': '手把與觸控',
+    Screenshots: '遊戲截圖',
+    'See all': '檢視全部',
+    'Add to favorites': '新增至最愛',
+    Favorited: '已收藏',
+    'Buy to Play': '購買後遊玩',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': '觀看廣告開始雲端遊戲',
   },
 };

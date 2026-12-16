@@ -20,15 +20,18 @@ export default {
     'Login successful, refreshing login credentials...':
       'Login realizado com sucesso. Atualizando as credenciais...',
     'Checking login status...': 'Verificando o acesso...',
-    'Using saved login credentials...': 'Usando as credenciais de login salvas...',
-    'Getting device authorization...': 'Obtendo a autorização do dispositivo...',
+    'Using saved login credentials...':
+      'Usando as credenciais de login salvas...',
+    'Getting device authorization...':
+      'Obtendo a autorização do dispositivo...',
     'Preparing login authorization...': 'Preparando a autorização de login...',
     'Completing login...': 'Concluindo o login...',
     'Exchanging authorization code...': 'Trocando o código de autorização...',
     'Refreshing user token...': 'Atualizando o token do usuário...',
     'Refreshing Xbox authorization...': 'Atualizando a autorização do Xbox...',
     'Refreshing login credentials...': 'Atualizando as credenciais de login...',
-    'Getting streaming credentials...': 'Obtendo as credenciais de streaming...',
+    'Getting streaming credentials...':
+      'Obtendo as credenciais de streaming...',
     'Getting web credentials...': 'Obtendo as credenciais de acesso à web...',
     'Getting authorization code...': 'Obtendo o código de autorização...',
     'Waiting for authorization...': 'Aguardando a autorização...',
@@ -91,8 +94,7 @@ export default {
     'Host stream bitrate': 'Taxa de bits do streaming do console',
     'Cloud stream bitrate': 'Taxa de bits do streaming na nuvem',
     'Audio bitrate': 'Taxa de bits do áudio',
-    'Set the streaming audio bitrate':
-      'Definir a taxa de bits do áudio',
+    'Set the streaming audio bitrate': 'Definir a taxa de bits do áudio',
     'Set the host streaming bitrate (Note: Higher bitrate is not always better; the final bitrate will be determined by streaming negotiation)':
       'Definir a taxa de bits do streaming do console (Observação: uma taxa de bits maior nem sempre é melhor. O valor final será definido durante a negociação do streaming.)',
     'Set the cloud streaming bitrate (Note: Higher bitrate is not always better; the final bitrate will be determined by streaming negotiation)':
@@ -319,8 +321,7 @@ export default {
     'Update Warning': 'Nova versão disponível',
     'Update download': 'Baixar atualização',
     Downloaded: 'Baixado',
-    'Preparing installation':
-      'Download concluído. Abrindo o instalador...',
+    'Preparing installation': 'Download concluído. Abrindo o instalador...',
     'Auto install': 'Instalação automática',
     'Manual download': 'Download manual',
     InstallPermissionRequired:
@@ -369,12 +370,10 @@ export default {
     y_axies: 'Eixo Y',
     all_axies: 'Todos os eixos',
     xy_axies: 'Trocar X/Y',
-    DualSense_adaptive_trigger_left:
-      'Configurar gatilho esquerdo do DualSense',
+    DualSense_adaptive_trigger_left: 'Configurar gatilho esquerdo do DualSense',
     DualSense_adaptive_trigger_left_desc:
       'Escolha como o gatilho esquerdo do DualSense funcionará: resistência, gatilho ou rifle automático. Para ativar, habilite a substituição do driver Android nas Configurações e conecte o DualSense por cabo.',
-    DualSense_adaptive_trigger_right:
-      'Configurar gatilho direito do DualSense',
+    DualSense_adaptive_trigger_right: 'Configurar gatilho direito do DualSense',
     DualSense_adaptive_trigger_right_desc:
       'Escolha como o gatilho direito do DualSense funcionará: resistência, gatilho ou rifle automático. Para ativar, habilite a substituição do driver Android nas Configurações e conecte o DualSense por cabo.',
     Resistance: 'Resistência',
@@ -406,14 +405,12 @@ export default {
       'Configuração obtida. Preparando a conexão...',
     'Remote offer retrieved successfully...':
       'Informações da conexão recebidas...',
-    'Ready to send ICE...':
-      'Pronto para estabelecer a conexão...',
+    'Ready to send ICE...': 'Pronto para estabelecer a conexão...',
     'Exchange ICE successfully...':
       'Conexão negociada com sucesso. Estabelecendo conexão...',
     'Configuring ICE, waiting for response...':
       'Estabelecendo conexão. Aguardando resposta...',
-    'Streaming is closed':
-      'O streaming foi encerrado',
+    'Streaming is closed': 'O streaming foi encerrado',
     'NAT failed':
       'Falha na conexão NAT. Não foi possível estabelecer a conexão remota. Verifique sua conexão com a internet e as configurações do roteador. Se o problema persistir, tente usar o aplicativo oficial do Xbox.',
     'Reconnected failed':
@@ -441,8 +438,7 @@ export default {
     'Device rumble': 'Vibração do dispositivo',
     supported: 'Compatível',
     unsupported: 'Incompatível',
-    lowThanAndroid12:
-      'Versões do Android anteriores à 12 não são compatíveis',
+    lowThanAndroid12: 'Versões do Android anteriores à 12 não são compatíveis',
     Controllers: 'Controles',
     Name: 'Nome',
     Rumble: 'Vibração',
@@ -482,11 +478,13 @@ export default {
     LosslessDllImportDesc:
       'Prepare um arquivo de origem legal chamado Lossless.dll e importe-o uma única vez. Ele fica no armazenamento privado do aplicativo e não precisa ser importado a cada inicialização.',
     ImportLosslessDll: 'Importar DLL',
-    LosslessDllImported: 'Lossless.dll foi importado e a interpolação de quadros está pronta para uso.',
+    LosslessDllImported:
+      'Lossless.dll foi importado e a interpolação de quadros está pronta para uso.',
     LosslessDllNotImported: 'Lossless.dll ainda não foi importado.',
     LosslessDllImportSuccess: 'Lossless.dll importado com sucesso.',
     LosslessDllImportFailed: 'Falha ao importar Lossless.dll',
-    LosslessDllImportUnavailable: 'A importação de DLL não está disponível neste dispositivo.',
+    LosslessDllImportUnavailable:
+      'A importação de DLL não está disponível neste dispositivo.',
     fsr_sharpness_title: 'Nitidez da imagem',
     fsr_sharpness_desc: 'Ajustar a nitidez da imagem',
     'FSR started': 'Aprimoramento de imagem ativado',
@@ -499,8 +497,7 @@ export default {
       'Ativa o modo local para dois jogadores. Certifique-se de que nenhum controle esteja conectado ao console e que dois controles estejam conectados localmente. Nem todos os jogos são compatíveis.',
     CoopTips: 'Modo cooperativo ativado',
     Microphone_title: 'Ativar microfone (experimental)',
-    Microphone_desc:
-      'O menu rápido permite ligar e desligar o microfone.',
+    Microphone_desc: 'O menu rápido permite ligar e desligar o microfone.',
     'Native touch': 'Toque nativo (experimental)',
     'Enable native touch input':
       'Ativar o toque nativo (a proporção da tela não poderá ser personalizada após a ativação).',
@@ -545,8 +542,7 @@ export default {
     Move: 'Mover',
     'Move duration': 'Tempo do movimento',
     'Macro action sequence': 'Sequência de ações da macro',
-    'Tap + to add sequence step':
-      'Toque em + para adicionar uma etapa',
+    'Tap + to add sequence step': 'Toque em + para adicionar uma etapa',
     'Configure one continuous macro chain. Steps execute from top to bottom when pressing macro button.':
       'Configure uma sequência contínua de ações. As etapas serão executadas de cima para baixo quando o botão macro for pressionado.',
     'Macro switch is in Settings -> Virtual macro button. This page only edits the action sequence.':
@@ -568,7 +564,8 @@ export default {
     'Preview features': 'Recursos de prévia (Xbox Insider)',
     'Preview features description':
       'Ative recursos em fase de teste do Xbox Insider, como o streaming gratuito de jogos na nuvem com anúncios.',
-    'Estimated wait: ~{{min}} min': 'Tempo de espera estimado: cerca de {{min}} min',
+    'Estimated wait: ~{{min}} min':
+      'Tempo de espera estimado: cerca de {{min}} min',
     'Estimated wait: < 1 min': 'Tempo de espera estimado: menos de 1 min',
     'No queue': 'Sem fila',
     '{{hours}}h {{min}}m left': 'Restam {{hours}}h {{min}}m',
@@ -602,5 +599,18 @@ export default {
       'Sua sessão foi desconectada por inatividade.',
     'You will be disconnected soon due to inactivity':
       'Você será desconectado em breve por inatividade',
+    'Game details': 'Sobre este jogo',
+    Publisher: 'Publicadora',
+    'Release date': 'Data de lançamento',
+    Input: 'Entrada',
+    Rating: 'Classificação indicativa',
+    'Controller & Touch': 'Controle e toque',
+    Screenshots: 'Capturas de tela',
+    'See all': 'Ver tudo',
+    'Add to favorites': 'Adicionar aos favoritos',
+    Favorited: 'Favoritado',
+    'Buy to Play': 'Comprar para jogar',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': 'Iniciar jogo na nuvem com anúncios',
   },
 };

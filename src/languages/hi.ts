@@ -20,15 +20,21 @@ export default {
     'Login successful, refreshing login credentials...':
       'लॉगिन सफल रहा, क्रेडेंशियल अपडेट किए जा रहे हैं...',
     'Checking login status...': 'लॉगिन स्थिति की जाँच हो रही है...',
-    'Using saved login credentials...': 'सहेजे गए लॉगिन क्रेडेंशियल का उपयोग हो रहा है...',
-    'Getting device authorization...': 'डिवाइस प्रमाणीकरण प्राप्त किया जा रहा है...',
-    'Preparing login authorization...': 'लॉगिन प्रमाणीकरण तैयार किया जा रहा है...',
+    'Using saved login credentials...':
+      'सहेजे गए लॉगिन क्रेडेंशियल का उपयोग हो रहा है...',
+    'Getting device authorization...':
+      'डिवाइस प्रमाणीकरण प्राप्त किया जा रहा है...',
+    'Preparing login authorization...':
+      'लॉगिन प्रमाणीकरण तैयार किया जा रहा है...',
     'Completing login...': 'लॉगिन पूरा किया जा रहा है...',
     'Exchanging authorization code...': 'प्रमाणीकरण कोड बदला जा रहा है...',
     'Refreshing user token...': 'उपयोगकर्ता टोकन रीफ्रेश किया जा रहा है...',
-    'Refreshing Xbox authorization...': 'Xbox प्रमाणीकरण रीफ्रेश किया जा रहा है...',
-    'Refreshing login credentials...': 'लॉगिन क्रेडेंशियल रीफ्रेश किए जा रहे हैं...',
-    'Getting streaming credentials...': 'स्ट्रीमिंग क्रेडेंशियल प्राप्त किए जा रहे हैं...',
+    'Refreshing Xbox authorization...':
+      'Xbox प्रमाणीकरण रीफ्रेश किया जा रहा है...',
+    'Refreshing login credentials...':
+      'लॉगिन क्रेडेंशियल रीफ्रेश किए जा रहे हैं...',
+    'Getting streaming credentials...':
+      'स्ट्रीमिंग क्रेडेंशियल प्राप्त किए जा रहे हैं...',
     'Getting web credentials...': 'वेब क्रेडेंशियल प्राप्त किए जा रहे हैं...',
     'Getting authorization code...': 'प्रमाणीकरण कोड प्राप्त किया जा रहा है...',
     'Waiting for authorization...': 'प्रमाणीकरण की प्रतीक्षा की जा रही है...',
@@ -147,10 +153,10 @@ export default {
     PoweredOnSentText: 'पावर ऑन कमांड भेजी गई',
     PoweredOffSentText: 'पावर ऑफ कमांड भेजी गई',
     Theme: 'थीम',
-    'Set the app theme to take effect on the next launch':
-      'ऐप थीम बदलें',
+    'Set the app theme to take effect on the next launch': 'ऐप थीम बदलें',
     'Theme primary color': 'थीम का मुख्य रंग',
-    'Choose app primary color, takes effect on next launch': 'ऐप थीम का रंग कस्टमाइज़ करें',
+    'Choose app primary color, takes effect on next launch':
+      'ऐप थीम का रंग कस्टमाइज़ करें',
     'Choose from preset palette for best readability':
       'बेहतर दिखावट के लिए रंगों का चयन करें।',
     'Signal server': 'सिग्नल सर्वर',
@@ -441,7 +447,8 @@ export default {
     LosslessDllImportDesc:
       'कानूनी रूप से प्राप्त Lossless.dll फ़ाइल तैयार करके इसे एक बार आयात करें। यह ऐप के निजी स्टोरेज में सुरक्षित रहती है, इसलिए हर बार ऐप शुरू करने पर दोबारा आयात की आवश्यकता नहीं है।',
     ImportLosslessDll: 'DLL आयात करें',
-    LosslessDllImported: 'Lossless.dll आयात हो चुकी है और फ्रेम इंटरपोलेशन उपयोग के लिए तैयार है।',
+    LosslessDllImported:
+      'Lossless.dll आयात हो चुकी है और फ्रेम इंटरपोलेशन उपयोग के लिए तैयार है।',
     LosslessDllNotImported: 'Lossless.dll अभी आयात नहीं हुई है।',
     LosslessDllImportSuccess: 'Lossless.dll सफलतापूर्वक आयात हुई।',
     LosslessDllImportFailed: 'Lossless.dll आयात नहीं हो सकी',
@@ -554,5 +561,18 @@ export default {
       'निष्क्रियता के कारण आपका सत्र डिस्कनेक्ट हो गया।',
     'You will be disconnected soon due to inactivity':
       'निष्क्रियता के कारण आप जल्द ही डिस्कनेक्ट हो जाएंगे',
+    'Game details': 'इस गेम के बारे में',
+    Publisher: 'प्रकाशक',
+    'Release date': 'रिलीज़ की तारीख',
+    Input: 'इनपुट',
+    Rating: 'आयु रेटिंग',
+    'Controller & Touch': 'कंट्रोलर और टच',
+    Screenshots: 'स्क्रीनशॉट',
+    'See all': 'सभी देखें',
+    'Add to favorites': 'पसंदीदा में जोड़ें',
+    Favorited: 'पसंदीदा',
+    'Buy to Play': 'खेलने के लिए खरीदें',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': 'विज्ञापनों के साथ क्लाउड गेम शुरू करें',
   },
 };

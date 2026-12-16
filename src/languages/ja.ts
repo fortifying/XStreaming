@@ -430,7 +430,8 @@ export default {
     LosslessDllImportDesc:
       '正規に入手したLossless.dllを一度インポートしてください。アプリ専用ストレージに保存されるため、起動のたびに再インポートする必要はありません。',
     ImportLosslessDll: 'DLLをインポート',
-    LosslessDllImported: 'Lossless.dllがインポートされ、フレーム補間を利用できます。',
+    LosslessDllImported:
+      'Lossless.dllがインポートされ、フレーム補間を利用できます。',
     LosslessDllNotImported: 'Lossless.dllはまだインポートされていません。',
     LosslessDllImportSuccess: 'Lossless.dllをインポートしました。',
     LosslessDllImportFailed: 'Lossless.dllをインポートできませんでした',
@@ -539,5 +540,18 @@ export default {
       '操作がない状態が続いたため、切断されました。',
     'You will be disconnected soon due to inactivity':
       '操作がないため、まもなく切断されます',
+    'Game details': 'このゲームについて',
+    Publisher: 'パブリッシャー',
+    'Release date': 'リリース日',
+    Input: '入力',
+    Rating: '年齢区分',
+    'Controller & Touch': 'コントローラー・タッチ',
+    Screenshots: 'スクリーンショット',
+    'See all': 'すべて表示',
+    'Add to favorites': 'お気に入りに追加',
+    Favorited: 'お気に入り済み',
+    'Buy to Play': '購入してプレイ',
+    'Game Pass': 'Game Pass',
+    'Start cloud game with ads': '広告付きでクラウドゲームを開始',
   },
 };
