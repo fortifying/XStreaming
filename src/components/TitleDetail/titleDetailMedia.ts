@@ -20,6 +20,7 @@ export interface StoreEnrichedMedia {
   capabilities: string[];
   releaseDate: string | null;
   ageRating: string | null;
+  xboxTitleId?: string | null;
 }
 
 const storeMediaCache = new Map<string, StoreEnrichedMedia>();
@@ -144,8 +145,8 @@ const extractCapabilitiesFromTitle = (titleItem: any): string[] => {
   const inputTypes: string[] = Array.isArray(titleItem?.InputTypes)
     ? titleItem.InputTypes
     : Array.isArray(titleItem?.details?.supportedInputs)
-      ? titleItem.details.supportedInputs
-      : [];
+    ? titleItem.details.supportedInputs
+    : [];
   const hasTouch =
     titleItem?.HasTouch === true ||
     titleItem?.details?.supportsTouch === true ||
@@ -157,8 +158,8 @@ const extractCapabilitiesFromTitle = (titleItem: any): string[] => {
   const attrs: any[] = Array.isArray(titleItem?.Attributes)
     ? titleItem.Attributes
     : Array.isArray(titleItem?.Properties?.Attributes)
-      ? titleItem.Properties.Attributes
-      : [];
+    ? titleItem.Properties.Attributes
+    : [];
 
   for (const attr of attrs) {
     const name = String(attr?.Name || attr || '').toLowerCase();
@@ -275,8 +276,8 @@ export const extractTitleMedia = (titleItem: any): ResolvedTitleMedia => {
   const inputSupport = hasTouch
     ? 'Controller & Touch'
     : inputTypes.length > 0
-      ? inputTypes.join(', ')
-      : 'Controller';
+    ? inputTypes.join(', ')
+    : 'Controller';
 
   return {
     posterUrl,
@@ -371,6 +372,13 @@ export const fetchStoreMedia = async (
       ageRating = rawId.replace(/^ESRB:/i, 'ESRB ').replace(/^PEGI:/i, 'PEGI ');
     }
 
+    const alternateIds: any[] = Array.isArray(product?.AlternateIds)
+      ? product.AlternateIds
+      : [];
+    const xboxTitleAlt = alternateIds.find(
+      a => a?.IdType === 'XboxTitleId' && a?.Value,
+    );
+
     const result: StoreEnrichedMedia = {
       screenshots,
       heroUrl,
@@ -380,6 +388,7 @@ export const fetchStoreMedia = async (
       capabilities,
       releaseDate: formatReleaseDate(market?.OriginalReleaseDate),
       ageRating,
+      xboxTitleId: xboxTitleAlt ? String(xboxTitleAlt.Value) : null,
     };
     storeMediaCache.set(productId, result);
     return result;

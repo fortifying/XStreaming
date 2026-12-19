@@ -26,6 +26,7 @@ import {
   Modal,
   Portal,
   Text,
+  useTheme,
 } from 'react-native-paper';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useDispatch, useSelector} from 'react-redux';
@@ -41,7 +42,7 @@ import {
   extractTitleMedia,
   fetchStoreMedia,
 } from '../components/TitleDetail/titleDetailMedia';
-import XcloudApi from '../xCloud';
+import WebApi from '../web';
 import {getSettings} from '../store/settingStore';
 import {getXcloudData, saveXcloudData} from '../store/xcloudStore';
 import {
@@ -195,19 +196,48 @@ const STORE_GAMEPAD_INJECTED_JS = `
 true;
 `;
 
+function formatPlaytime(minutes: number): string {
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+      : clean;
+  if (full.length !== 6) {
+    return `rgba(57, 211, 83, ${alpha})`;
+  }
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return `rgba(57, 211, 83, ${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function TitleDetail({navigation, route}: any) {
   const {t} = useTranslation();
+  const theme = useTheme();
+  const primaryColor = theme.colors.primary || PALETTE.greenPrimary;
   const insets = useSafeAreaInsets();
   const {width: screenWidth, height: screenHeight} = useWindowDimensions();
   const dispatch = useDispatch();
   const authentication = useSelector((state: any) => state.authentication);
-  const streamingTokens = useSelector((state: any) => state.streamingTokens);
+  const webToken = useSelector((state: any) => state.webToken);
 
   const [titleItem, setTitleItem] = React.useState<any>(null);
   const [settings, setSettings] = React.useState<any>({});
   const [starTitles, setStarTitles] = React.useState<any>([]);
   const [shortcutLoadFailed, setShortcutLoadFailed] = React.useState(false);
-  const [queueWaitSeconds, setQueueWaitSeconds] = React.useState<number | null>(
+  const [playtimeMinutes, setPlaytimeMinutes] = React.useState<number | null>(
     null,
   );
   const [startingGame, setStartingGame] = React.useState(false);
@@ -289,37 +319,31 @@ function TitleDetail({navigation, route}: any) {
 
   React.useEffect(() => {
     let isMounted = true;
-    const titleId = titleItem?.titleId || titleItem?.XCloudTitleId;
-    if (streamingTokens?.xCloudToken && titleId) {
-      setQueueWaitSeconds(null);
+    const xboxTitleId =
+      titleItem?.XboxTitleId ||
+      titleItem?.xboxTitleId ||
+      titleItem?.details?.xboxTitleId ||
+      storeMedia?.xboxTitleId;
+    if (webToken?.data?.Token && xboxTitleId) {
+      setPlaytimeMinutes(null);
       try {
-        const xcloudApi = new XcloudApi(
-          streamingTokens.xCloudToken.getDefaultRegion().baseUri,
-          streamingTokens.xCloudToken.data.gsToken,
-          'cloud',
-          authentication,
-        );
-        xcloudApi
-          .getTitleWaitTime(titleId)
-          .then(waitData => {
-            if (!isMounted || !waitData) {
-              return;
+        const webApi = new WebApi(webToken);
+        webApi
+          .getTitlePlaytime(xboxTitleId)
+          .then(minutes => {
+            if (isMounted) {
+              setPlaytimeMinutes(minutes);
             }
-            const waitTime =
-              waitData.estimatedTotalWaitTimeInSeconds ??
-              waitData.estimatedAllocationTimeInSeconds ??
-              0;
-            setQueueWaitSeconds(waitTime);
           })
           .catch(() => {});
       } catch {}
     } else {
-      setQueueWaitSeconds(null);
+      setPlaytimeMinutes(null);
     }
     return () => {
       isMounted = false;
     };
-  }, [streamingTokens?.xCloudToken, titleItem, authentication]);
+  }, [webToken, titleItem, storeMedia?.xboxTitleId]);
 
   React.useEffect(() => {
     log.info('TitleDetail titleItem:', route.params?.titleItem);
@@ -912,7 +936,7 @@ function TitleDetail({navigation, route}: any) {
               </Text>
               <Button
                 mode="contained"
-                buttonColor={PALETTE.greenPrimary}
+                buttonColor={primaryColor}
                 textColor="#07130B"
                 onPress={() => {
                   setShowUsbWarnShowModal(false);
@@ -987,7 +1011,7 @@ function TitleDetail({navigation, route}: any) {
           }}
           renderLoading={() => (
             <View style={styles.storeLoadingWrap}>
-              <ActivityIndicator size="large" color={PALETTE.greenPrimary} />
+              <ActivityIndicator size="large" color={primaryColor} />
             </View>
           )}
           style={styles.storeWebView}
@@ -1002,7 +1026,7 @@ function TitleDetail({navigation, route}: any) {
                   <IconButton
                     {...props}
                     icon="information-outline"
-                    iconColor={PALETTE.greenPrimary}
+                    iconColor={primaryColor}
                   />
                 )}
               />
@@ -1014,7 +1038,7 @@ function TitleDetail({navigation, route}: any) {
               <Card.Actions>
                 <Button
                   mode="contained"
-                  buttonColor={PALETTE.greenPrimary}
+                  buttonColor={primaryColor}
                   textColor="#07130B"
                   onPress={() => setShowPurchaseNotice(false)}>
                   {t('Close')}
@@ -1120,6 +1144,12 @@ function TitleDetail({navigation, route}: any) {
             value: ageRating,
           }
         : null,
+      playtimeMinutes !== null
+        ? {
+            label: t('Playtime', {defaultValue: 'Playtime'}),
+            value: formatPlaytime(playtimeMinutes),
+          }
+        : null,
     ].filter(Boolean) as Array<{label: string; value: string}>;
 
     return (
@@ -1183,13 +1213,22 @@ function TitleDetail({navigation, route}: any) {
       {(!!cloudAccessLabel || genres.length > 0) && (
         <View style={[styles.genreRow, compact && styles.genreRowCompact]}>
           {!!cloudAccessLabel && (
-            <View style={styles.accessPill}>
+            <View
+              style={[
+                styles.accessPill,
+                {
+                  backgroundColor: hexToRgba(primaryColor, 0.12),
+                  borderColor: hexToRgba(primaryColor, 0.28),
+                },
+              ]}>
               <Icon
                 source="cloud-check-outline"
                 size={12}
-                color={PALETTE.greenPrimary}
+                color={primaryColor}
               />
-              <Text style={styles.accessPillText}>{cloudAccessLabel}</Text>
+              <Text style={[styles.accessPillText, {color: primaryColor}]}>
+                {cloudAccessLabel}
+              </Text>
             </View>
           )}
           {genres.map(genre => (
@@ -1302,7 +1341,7 @@ function TitleDetail({navigation, route}: any) {
               <Icon
                 source={isStar ? 'bookmark' : 'bookmark-outline'}
                 size={18}
-                color={isStar ? PALETTE.greenPrimary : PALETTE.textPrimary}
+                color={isStar ? primaryColor : PALETTE.textPrimary}
               />
               <Text style={styles.secondaryActionText}>
                 {isStar
@@ -1351,7 +1390,6 @@ function TitleDetail({navigation, route}: any) {
           <CloudInfoStrip
             compact={isCompactHeight}
             capabilities={mergedCapabilities}
-            queueWaitSeconds={queueWaitSeconds}
           />
         </View>
       </View>
@@ -1445,7 +1483,7 @@ function TitleDetail({navigation, route}: any) {
               <Icon
                 source={isStar ? 'bookmark' : 'bookmark-outline'}
                 size={21}
-                color={isStar ? PALETTE.greenPrimary : PALETTE.textPrimary}
+                color={isStar ? primaryColor : PALETTE.textPrimary}
               />
             </Pressable>
           </Animated.View>
@@ -1475,10 +1513,7 @@ function TitleDetail({navigation, route}: any) {
           )}
         </View>
 
-        <CloudInfoStrip
-          capabilities={mergedCapabilities}
-          queueWaitSeconds={queueWaitSeconds}
-        />
+        <CloudInfoStrip capabilities={mergedCapabilities} />
 
         <View
           onLayout={e => {

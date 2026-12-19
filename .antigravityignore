@@ -1,0 +1,16 @@
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+nano-rs/target/
+ios/Pods/
+ios/build/
+dist/
+build/
+coverage/
+*.apk
+*.so
+*.a
+*.jsbundle
+*.log
