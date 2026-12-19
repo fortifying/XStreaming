@@ -553,5 +553,6 @@ export default {
     'Buy to Play': '購入してプレイ',
     'Game Pass': 'Game Pass',
     'Start cloud game with ads': '広告付きでクラウドゲームを開始',
+    'Playtime: {{time}}': 'プレイ時間: {{time}}',
   },
 };

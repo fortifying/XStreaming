@@ -574,5 +574,6 @@ export default {
     'Buy to Play': 'खेलने के लिए खरीदें',
     'Game Pass': 'Game Pass',
     'Start cloud game with ads': 'विज्ञापनों के साथ क्लाउड गेम शुरू करें',
+    'Playtime: {{time}}': 'खेलने का समय: {{time}}',
   },
 };

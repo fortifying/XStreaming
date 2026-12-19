@@ -612,5 +612,6 @@ export default {
     'Buy to Play': 'Comprar para jogar',
     'Game Pass': 'Game Pass',
     'Start cloud game with ads': 'Iniciar jogo na nuvem com anúncios',
+    'Playtime: {{time}}': 'Tempo de jogo: {{time}}',
   },
 };

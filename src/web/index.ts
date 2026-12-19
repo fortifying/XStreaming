@@ -361,4 +361,54 @@ export default class WebApi {
         });
     });
   }
+
+  getTitlePlaytime(xboxTitleId: string | number): Promise<number | null> {
+    const http = new Http();
+    return new Promise(resolve => {
+      const uhs = this.webToken?.data?.DisplayClaims?.xui?.[0]?.uhs;
+      const xid = this.webToken?.data?.DisplayClaims?.xui?.[0]?.xid;
+      if (!uhs || !xid || !this.webToken?.data?.Token || !xboxTitleId) {
+        resolve(null);
+        return;
+      }
+
+      http
+        .post(
+          'userstats.xboxlive.com',
+          '/batch',
+          {
+            Authorization: 'XBL3.0 x=' + uhs + ';' + this.webToken.data.Token,
+            'Content-Type': 'application/json',
+            'x-xbl-contract-version': 2,
+          },
+          {
+            arrangebyfield: 'xuid',
+            xuids: [xid],
+            stats: [
+              {
+                name: 'MinutesPlayed',
+                titleid: String(xboxTitleId),
+              },
+            ],
+          },
+        )
+        .then((res: any) => {
+          const rawVal = res?.statlistscollection?.[0]?.stats?.[0]?.value;
+          const minutes = Number(rawVal);
+          if (
+            rawVal !== undefined &&
+            rawVal !== null &&
+            Number.isFinite(minutes) &&
+            minutes >= 0
+          ) {
+            resolve(Math.floor(minutes));
+          } else {
+            resolve(null);
+          }
+        })
+        .catch(() => {
+          resolve(null);
+        });
+    });
+  }
 }

@@ -726,5 +726,6 @@ export default {
     Favorited: 'Favorit',
     'Buy to Play': 'Beli untuk Bermain',
     'Game Pass': 'Game Pass',
+    'Playtime: {{time}}': 'Waktu bermain: {{time}}',
   },
 };

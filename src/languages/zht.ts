@@ -595,5 +595,6 @@ export default {
     'Buy to Play': '購買後遊玩',
     'Game Pass': 'Game Pass',
     'Start cloud game with ads': '觀看廣告開始雲端遊戲',
+    'Playtime: {{time}}': '遊玩時間: {{time}}',
   },
 };

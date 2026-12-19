@@ -652,5 +652,6 @@ export default {
     'Buy to Play': '购买后游玩',
     'Game Pass': 'Game Pass',
     'Start cloud game with ads': '观看广告开始云游戏',
+    'Playtime: {{time}}': '游玩时长: {{time}}',
   },
 };

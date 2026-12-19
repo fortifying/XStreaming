@@ -549,5 +549,6 @@ export default {
     'Buy to Play': '구매 후 플레이',
     'Game Pass': 'Game Pass',
     'Start cloud game with ads': '광고 포함 클라우드 게임 시작',
+    'Playtime: {{time}}': '플레이 시간: {{time}}',
   },
 };
