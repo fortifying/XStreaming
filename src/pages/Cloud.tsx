@@ -1150,6 +1150,10 @@ function CloudScreen({ navigation, route }: any) {
   const [showMoreModal, setShowMoreModal] = React.useState(false);
   const [moreFocusedIndex, setMoreFocusedIndex] = React.useState(0);
   const [heroIndex, setHeroIndex] = React.useState(0);
+  const [heroPreviewItem, setHeroPreviewItem] = React.useState<any | null>(null);
+  const heroPreviewTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   // USB controller state
   const [showUsbWarnModal, setShowUsbWarnModal] = React.useState(false);
@@ -2553,6 +2557,55 @@ function CloudScreen({ navigation, route }: any) {
       6
     : 0;
 
+  // Keep the hero synced with the focused card in the top carousel row only
+  React.useEffect(() => {
+    if (heroPreviewTimerRef.current) {
+      clearTimeout(heroPreviewTimerRef.current);
+      heroPreviewTimerRef.current = null;
+    }
+    if (!isHeroVisible || !isGamepadActive || availableSections.length === 0) {
+      return;
+    }
+    const topSection = availableSections[0];
+    if (
+      topSection.id !== 'grid' &&
+      focusedSection === topSection.id &&
+      focusedIndex >= 0 &&
+      focusedIndex < topSection.data.length
+    ) {
+      const nextItem = topSection.data[focusedIndex];
+      if (!nextItem) {
+        return;
+      }
+      heroPreviewTimerRef.current = setTimeout(() => {
+        setHeroPreviewItem(prev => {
+          const prevId = String(
+            prev?.productId || prev?.XCloudTitleId || prev?.titleId || '',
+          );
+          const nextId = String(
+            nextItem?.productId ||
+              nextItem?.XCloudTitleId ||
+              nextItem?.titleId ||
+              '',
+          );
+          return prevId === nextId ? prev : nextItem;
+        });
+      }, 45);
+    }
+    return () => {
+      if (heroPreviewTimerRef.current) {
+        clearTimeout(heroPreviewTimerRef.current);
+        heroPreviewTimerRef.current = null;
+      }
+    };
+  }, [
+    isHeroVisible,
+    isGamepadActive,
+    availableSections,
+    focusedSection,
+    focusedIndex,
+  ]);
+
   const lastFocusedIndexBySectionRef = React.useRef<Record<string, number>>({});
 
   React.useEffect(() => {
@@ -2847,7 +2900,7 @@ function CloudScreen({ navigation, route }: any) {
         if (availableSections.length > 0) {
           restoreFocusToSection(availableSections[0]);
           flatListRef.current?.scrollToOffset?.({
-            offset: Math.max(0, heroOffset - 12),
+            offset: 0,
             animated: true,
           });
         }
@@ -3012,7 +3065,14 @@ function CloudScreen({ navigation, route }: any) {
           const nextIdx = Math.min(focusedIndex, maxIdx);
           setFocusedIndex(nextIdx);
           const bounds = getSectionBounds(prevSec.id, curSecIdx - 1);
-          ensureRangeVisible(bounds.top, bounds.bottom);
+          if (curSecIdx === 1 && isHeroVisible) {
+            flatListRef.current?.scrollToOffset?.({
+              offset: 0,
+              animated: true,
+            });
+          } else {
+            ensureRangeVisible(bounds.top, bounds.bottom);
+          }
 
           const prevSecLeft = carouselScrollLeftMap.current[prevSec.id] || 0;
           if (nextIdx < prevSecLeft) {
@@ -3080,6 +3140,7 @@ function CloudScreen({ navigation, route }: any) {
 
       if (focusedSection === 'hero') {
         const activeHeroItem =
+          heroPreviewItem ||
           heroItems[Math.min(heroIndex, Math.max(0, heroItems.length - 1))];
         if (!activeHeroItem) return;
         if (focusedHeroAction === 'play') {
@@ -3269,7 +3330,11 @@ function CloudScreen({ navigation, route }: any) {
             <CloudHeroBanner
               items={heroItems}
               activeIndex={heroIndex}
-              onSelectIndex={setHeroIndex}
+              previewItem={heroPreviewItem}
+              onSelectIndex={idx => {
+                setHeroPreviewItem(null);
+                setHeroIndex(idx);
+              }}
               height={layout.heroHeight}
               paddingH={PADDING_H}
               isTvMode={layout.isTvMode}
@@ -3543,6 +3608,7 @@ function CloudScreen({ navigation, route }: any) {
     PADDING_H,
     heroItems,
     heroIndex,
+    heroPreviewItem,
     focusedSection,
     focusedHeroAction,
     starTitles,

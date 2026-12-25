@@ -1,5 +1,14 @@
 import React from 'react';
-import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {Icon, useTheme} from 'react-native-paper';
 import {useTranslation} from 'react-i18next';
@@ -9,6 +18,7 @@ import {CLOUD_PALETTE} from './layoutMetrics';
 interface CloudHeroBannerProps {
   items: any[];
   activeIndex: number;
+  previewItem?: any | null;
   onSelectIndex: (index: number) => void;
   height: number;
   paddingH: number;
@@ -54,9 +64,13 @@ const resolveHeroArtwork = (item: any): string | null => {
   return null;
 };
 
+const getHeroItemId = (item: any): string =>
+  String(item?.productId || item?.XCloudTitleId || item?.titleId || '');
+
 const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   items,
   activeIndex,
+  previewItem = null,
   onSelectIndex,
   height,
   paddingH,
@@ -77,13 +91,84 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   const heroItems = React.useMemo(() => items.slice(0, 4), [items]);
   const safeIndex =
     heroItems.length > 0 ? Math.min(activeIndex, heroItems.length - 1) : 0;
-  const activeItem = heroItems[safeIndex];
+  const activeItem = previewItem || heroItems[safeIndex];
+  const activeItemId = getHeroItemId(activeItem);
+  const activeDotIndex = React.useMemo(() => {
+    if (!previewItem) {
+      return safeIndex;
+    }
+    const previewId = getHeroItemId(previewItem);
+    return heroItems.findIndex(item => getHeroItemId(item) === previewId);
+  }, [previewItem, heroItems, safeIndex]);
+
+  const artUrl = resolveHeroArtwork(activeItem);
+  const [prevArtUrl, setPrevArtUrl] = React.useState<string | null>(null);
+  const currentArtRef = React.useRef<string | null>(artUrl);
+  const lastItemIdRef = React.useRef<string>(activeItemId);
+  const reduceMotionRef = React.useRef(false);
+  const artOpacity = React.useRef(new Animated.Value(1)).current;
+  const contentAnim = React.useRef(new Animated.Value(1)).current;
+
+  React.useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(enabled => {
+        if (mounted) {
+          reduceMotionRef.current = Boolean(enabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!activeItemId || activeItemId === lastItemIdRef.current) {
+      return;
+    }
+    const outgoingArt = currentArtRef.current;
+    lastItemIdRef.current = activeItemId;
+    currentArtRef.current = artUrl;
+
+    if (reduceMotionRef.current) {
+      setPrevArtUrl(null);
+      artOpacity.setValue(1);
+      contentAnim.setValue(1);
+      return;
+    }
+
+    if (artUrl && artUrl !== outgoingArt) {
+      setPrevArtUrl(outgoingArt);
+      artOpacity.setValue(0);
+      Animated.timing(artOpacity, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start(({finished}) => {
+        if (finished) {
+          setPrevArtUrl(null);
+        }
+      });
+    } else {
+      setPrevArtUrl(null);
+      artOpacity.setValue(1);
+    }
+
+    contentAnim.setValue(0);
+    Animated.timing(contentAnim, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [activeItemId, artUrl, artOpacity, contentAnim]);
 
   if (!activeItem) {
     return null;
   }
 
-  const artUrl = resolveHeroArtwork(activeItem);
   const title =
     activeItem.ProductTitle || activeItem.title || activeItem.name || '';
   const publisher =
@@ -114,10 +199,19 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           backgroundColor: baseBg,
         },
       ]}>
-      {artUrl ? (
+      {prevArtUrl ? (
         <Image
-          source={{uri: artUrl, cache: 'force-cache'}}
+          source={{uri: prevArtUrl, cache: 'force-cache'}}
           style={styles.heroImage}
+          resizeMode="cover"
+          resizeMethod="resize"
+          fadeDuration={0}
+        />
+      ) : null}
+      {artUrl ? (
+        <Animated.Image
+          source={{uri: artUrl, cache: 'force-cache'}}
+          style={[styles.heroImage, {opacity: artOpacity}]}
           resizeMode="cover"
           resizeMethod="resize"
           fadeDuration={0}
@@ -157,7 +251,22 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             paddingBottom: isTvMode ? 24 : compact ? 10 : 18,
           },
         ]}>
-        <View style={[styles.textBlock, compact && styles.textBlockCompact]}>
+        <Animated.View
+          style={[
+            styles.textBlock,
+            compact && styles.textBlockCompact,
+            {
+              opacity: contentAnim,
+              transform: [
+                {
+                  translateY: contentAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [6, 0],
+                  }),
+                },
+              ],
+            },
+          ]}>
           <Pressable onPress={() => onOpenDetail(activeItem)}>
             <Text
               numberOfLines={isTvMode ? 2 : 1}
@@ -294,12 +403,12 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
               />
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
 
         {heroItems.length > 1 && (
           <View style={styles.dotsRow}>
             {heroItems.map((item, idx) => {
-              const isActiveDot = idx === safeIndex;
+              const isActiveDot = idx === activeDotIndex;
               const key =
                 item.productId || item.XCloudTitleId || item.titleId || idx;
               return (
