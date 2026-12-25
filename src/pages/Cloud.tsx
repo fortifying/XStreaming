@@ -84,6 +84,10 @@ import {
 } from '../utils/xcloud';
 import { fetchRealCloudPlaytime } from '../xCloud/cloudPlaytime';
 import {
+  fetchOwnedLibraryPreview,
+  logOwnedLibraryError,
+} from '../xCloud/ownedLibrary';
+import {
   getXcloudData,
   saveXcloudData,
   isxCloudDataValid,
@@ -1096,6 +1100,21 @@ function CloudScreen({ navigation, route }: any) {
   const [cloudPlaytimeError, setCloudPlaytimeError] = React.useState<
     string | null
   >(null);
+  const [ownedProductIds, setOwnedProductIds] = React.useState<string[]>(() => {
+    try {
+      const currentGtg = storage.getString('user.gamertag') || '';
+      const raw = storage.getString(`owned.library.ids.${currentGtg}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return [];
+  });
+  const [ownedLibraryLoading, setOwnedLibraryLoading] = React.useState(false);
+  const ownedLibraryFetchedRef = React.useRef<string>('');
 
   // Navigation and filter states
   const [sortBy, setSortBy] = React.useState<
@@ -1110,6 +1129,7 @@ function CloudScreen({ navigation, route }: any) {
     | 'new'
     | 'ubisoft'
     | 'own'
+    | 'library'
     | 'leaving'
     | 'recent'
   >('all');
@@ -1836,6 +1856,181 @@ function CloudScreen({ navigation, route }: any) {
     [executeLaunchStream],
   );
 
+  // Fetch real owned Xbox titles playable on xCloud via Microsoft Collections API
+  const refreshOwnedLibrary = React.useCallback(async () => {
+    const candidateIds = Array.from(
+      new Set(
+        [...streamYourOwnTitles, ...titles]
+          .filter(
+            item =>
+              item &&
+              !isFreeWithAdsTitle(item) &&
+              typeof item.productId === 'string' &&
+              item.productId.trim().length > 0,
+          )
+          .map(item => item.productId.trim().toUpperCase()),
+      ),
+    );
+    if (candidateIds.length === 0) {
+      return;
+    }
+
+    // Prioritize stream-your-own xCloud titles (~370) so check completes fast
+    const byoIds = Array.from(
+      new Set(
+        streamYourOwnTitles
+          .filter(
+            item =>
+              item &&
+              !isFreeWithAdsTitle(item) &&
+              typeof item.productId === 'string' &&
+              item.productId.trim().length > 0,
+          )
+          .map(item => item.productId.trim().toUpperCase()),
+      ),
+    );
+    const idsToCheck = byoIds.length > 0 ? byoIds : candidateIds.slice(0, 400);
+
+    setOwnedLibraryLoading(true);
+    try {
+      const pages = await fetchOwnedLibraryPreview(webToken, {
+        productIds: idsToCheck,
+        maxPageSize: 100,
+      });
+      const collected = new Set<string>();
+      for (const page of pages || []) {
+        const items = Array.isArray(page?.items)
+          ? page.items
+          : Array.isArray(page?.Items)
+            ? page.Items
+            : [];
+        for (const entry of items) {
+          if (!entry || entry.isActive === false) {
+            continue;
+          }
+          const satisfactionType = String(
+            entry.entitlementSatisfactionType ||
+              entry.satisfactionType ||
+              entry.acquisitionType ||
+              '',
+          ).toLowerCase();
+          // Skip subscription-only licenses when ownership is distinguishable
+          if (
+            satisfactionType.includes('subscription') ||
+            satisfactionType.includes('trial')
+          ) {
+            continue;
+          }
+          const pid = String(entry.productId || entry.ProductId || '')
+            .trim()
+            .toUpperCase();
+          if (pid) {
+            collected.add(pid);
+          }
+          const satisfying = Array.isArray(entry.satisfyingItems)
+            ? entry.satisfyingItems
+            : [];
+          for (const sat of satisfying) {
+            const satPid = String(sat?.productId || sat?.ProductId || '')
+              .trim()
+              .toUpperCase();
+            if (satPid) {
+              collected.add(satPid);
+            }
+          }
+        }
+      }
+      const nextIds = Array.from(collected);
+      setOwnedProductIds(nextIds);
+      const cacheKey = userKey || storage.getString('user.gamertag') || '';
+      if (cacheKey) {
+        storage.set(`owned.library.ids.${cacheKey}`, JSON.stringify(nextIds));
+        storage.set(`owned.library.ts.${cacheKey}`, Date.now());
+      }
+    } catch (err) {
+      logOwnedLibraryError(err);
+    } finally {
+      setOwnedLibraryLoading(false);
+    }
+  }, [streamYourOwnTitles, titles, webToken, userKey]);
+
+  // Trigger non-blocking owned-library sync when Library opens (respect 30m TTL cache)
+  React.useEffect(() => {
+    if (filterCategory !== 'library') {
+      return;
+    }
+    const cacheKey = userKey || storage.getString('user.gamertag') || '';
+    const cachedTs = cacheKey
+      ? storage.getNumber(`owned.library.ts.${cacheKey}`) || 0
+      : 0;
+    const isCacheFresh =
+      ownedProductIds.length > 0 && Date.now() - cachedTs < 30 * 60 * 1000;
+    if (isCacheFresh) {
+      return;
+    }
+    const fetchKey = `${userKey}_${streamYourOwnTitles.length}`;
+    if (ownedLibraryFetchedRef.current === fetchKey) {
+      return;
+    }
+    ownedLibraryFetchedRef.current = fetchKey;
+    refreshOwnedLibrary();
+  }, [
+    filterCategory,
+    userKey,
+    streamYourOwnTitles.length,
+    ownedProductIds.length,
+    refreshOwnedLibrary,
+  ]);
+
+  // Library: games actually owned on the account (no Game Pass-only, no F2P, deduplicated)
+  const ownedLibraryTitles = React.useMemo(() => {
+    const ownedSet = new Set(
+      ownedProductIds.map(id => String(id).trim().toUpperCase()),
+    );
+    const fromCollections =
+      ownedSet.size > 0
+        ? titles.filter(item => {
+            const pid = String(item?.productId || '').trim().toUpperCase();
+            return (
+              pid &&
+              ownedSet.has(pid) &&
+              !isFreeWithAdsTitle(item)
+            );
+          })
+        : [];
+
+    const ownedWithEntitlement = titles.filter(
+      item =>
+        Boolean(item?.details?.hasEntitlement) &&
+        !isGamePassSubscriptionTitle(item) &&
+        !isFreeWithAdsTitle(item),
+    );
+
+    const source =
+      fromCollections.length > 0
+        ? fromCollections
+        : ownedWithEntitlement.length > 0
+          ? ownedWithEntitlement
+          : streamYourOwnTitles.filter(
+              item =>
+                !isGamePassSubscriptionTitle(item) && !isFreeWithAdsTitle(item),
+            );
+
+    const seen = new Set<string>();
+    const deduped: any[] = [];
+    for (const item of source) {
+      const key = String(item?.ProductTitle || item?.title || '')
+        .trim()
+        .toLowerCase();
+      if (!key || seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      deduped.push(item);
+    }
+    return deduped;
+  }, [titles, ownedProductIds, streamYourOwnTitles]);
+
   // Filter and sort titles
   const filteredTitles = React.useMemo(() => {
     let list: any[] = [];
@@ -1855,6 +2050,8 @@ function CloudScreen({ navigation, route }: any) {
       list = ubisoftTitles;
     } else if (filterCategory === 'own') {
       list = streamYourOwnTitles;
+    } else if (filterCategory === 'library') {
+      list = ownedLibraryTitles;
     } else if (filterCategory === 'leaving') {
       list = leavingSoonList;
     } else {
@@ -1889,6 +2086,7 @@ function CloudScreen({ navigation, route }: any) {
     playWithGamePassTitles,
     ubisoftTitles,
     streamYourOwnTitles,
+    ownedLibraryTitles,
     touchTitles,
     filterCategory,
     keyword,
@@ -2281,8 +2479,11 @@ function CloudScreen({ navigation, route }: any) {
     }
   }, [availableSections, horizontalCardWidth, visibleCardsCount]);
 
-  // Hardware and gesture back button handling for category view
+  // Hardware and gesture back button handling for category view (only when Cloud is focused)
   React.useEffect(() => {
+    if (!isScreenFocused) {
+      return;
+    }
     const onBackPress = () => {
       if (filterCategory !== 'all') {
         handleBackToHome();
@@ -2296,7 +2497,7 @@ function CloudScreen({ navigation, route }: any) {
       onBackPress,
     );
     return () => backHandler.remove();
-  }, [filterCategory, handleBackToHome]);
+  }, [isScreenFocused, filterCategory, handleBackToHome]);
 
   const navigateHeader = (direction: 'up' | 'down' | 'left' | 'right') => {
     if (isLandscape) {
@@ -2802,22 +3003,20 @@ function CloudScreen({ navigation, route }: any) {
       } else if (key === 'gamepass') {
         handleShowAll('play_gamepass');
       } else if (key === 'library') {
-        handleShowAll('favorites');
-      } else if (key === 'profile') {
-        setShowPlaytimeModal(true);
-        refreshLiveCloudPlaytime();
+        handleShowAll('library');
+      } else if (key === 'friends') {
+        navigation.navigate('Friends');
       } else if (key === 'more') {
         setShowMoreModal(true);
       }
     },
-    [handleBackToHome, handleShowAll, refreshLiveCloudPlaytime],
+    [handleBackToHome, handleShowAll, navigation],
   );
 
-  const activeNavKey: CloudNavKey = showPlaytimeModal
-    ? 'profile'
-    : filterCategory === 'play_gamepass'
+  const activeNavKey: CloudNavKey =
+    filterCategory === 'play_gamepass'
       ? 'gamepass'
-      : filterCategory === 'favorites'
+      : filterCategory === 'library'
         ? 'library'
         : 'home';
 
@@ -3201,6 +3400,8 @@ function CloudScreen({ navigation, route }: any) {
         return t('Ubisoft+ Classic');
       case 'own':
         return t('Stream your own game');
+      case 'library':
+        return t('Library', { defaultValue: 'Library' });
       case 'leaving':
         return t('Leaving soon');
       case 'recent':
@@ -3392,10 +3593,18 @@ function CloudScreen({ navigation, route }: any) {
       }}>
       <StatusBar
         barStyle={isLight ? 'dark-content' : 'light-content'}
-        backgroundColor={isLight ? '#FCFBFF' : CLOUD_PALETTE.bg}
+        backgroundColor="transparent"
         translucent={true}
       />
-      <Spinner loading={loading} text={t('Loading...')} />
+      <Spinner
+        loading={
+          loading ||
+          (filterCategory === 'library' &&
+            ownedLibraryLoading &&
+            ownedLibraryTitles.length === 0)
+        }
+        text={t('Loading...')}
+      />
 
       {!isLimited && (
         <View style={layout.showSidebar ? styles.shellRow : styles.shellCol}>

@@ -234,7 +234,8 @@ export const fetchOwnedLibraryPreview = async (
     `productSkuIds=${productSkuIds.length} chunks=${chunks.length}`,
   );
 
-  for (const chunk of chunks) {
+  const fetchChunkPages = async (chunk: ProductSkuId[]) => {
+    const chunkPages: any[] = [];
     let continuationToken: string | undefined;
     do {
       const page = await getOwnedLibraryPage(
@@ -243,14 +244,14 @@ export const fetchOwnedLibraryPreview = async (
         continuationToken,
         options,
       );
-      pages.push(page);
-      console.log(
-        '[OwnedLibrary] b2bLicensePreview page response:',
-        JSON.stringify(page),
-      );
+      chunkPages.push(page);
       continuationToken = page?.continuationToken;
     } while (continuationToken);
-  }
+    return chunkPages;
+  };
+
+  const results = await Promise.all(chunks.map(chunk => fetchChunkPages(chunk)));
+  results.forEach(chunkPages => pages.push(...chunkPages));
 
   log.info('[OwnedLibrary] b2bLicensePreview completed pages:', pages.length);
   return pages;
