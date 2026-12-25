@@ -1,5 +1,5 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
 import {Icon, useTheme} from 'react-native-paper';
 import {useTranslation} from 'react-i18next';
 import XboxLogo from '../XboxLogo';
@@ -52,16 +52,32 @@ interface CloudSidebarProps {
   focusedKey?: CloudNavKey | null;
   onSelect: (key: CloudNavKey) => void;
   accentColor: string;
+  gamerpic?: string;
+  gamertag?: string;
+  tierTint?: string;
+  onProfilePress?: () => void;
 }
 
 export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
-  ({layout, activeKey, focusedKey = null, onSelect, accentColor}) => {
+  ({
+    layout,
+    activeKey,
+    focusedKey = null,
+    onSelect,
+    accentColor,
+    gamerpic,
+    gamertag,
+    tierTint,
+    onProfilePress,
+  }) => {
     const theme = useTheme();
     const isLight = !theme.dark;
     const {t} = useTranslation();
 
     const iconSize = layout.isTvMode ? 26 : layout.sidebarIconOnly ? 22 : 23;
     const logoSize = layout.isTvMode ? 36 : layout.sidebarIconOnly ? 28 : 30;
+    const avatarSize = layout.isTvMode ? 44 : layout.sidebarIconOnly ? 34 : 38;
+    const ringColor = tierTint || accentColor;
     const textColor = isLight ? '#1F2937' : CLOUD_PALETTE.textPrimary;
     const mutedColor = isLight ? '#6B7280' : CLOUD_PALETTE.textSecondary;
 
@@ -74,16 +90,48 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
             width: layout.sidebarWidth + layout.safeLeft,
             paddingLeft: layout.safeLeft,
             paddingTop: layout.sidebarIconOnly
-              ? Math.max(layout.safeTop, 10)
+              ? Math.max(layout.safeTop, 6)
               : Math.max(layout.safeTop, 14),
             paddingBottom: Math.max(layout.safeBottom, 12),
           },
         ]}>
-        {!layout.sidebarIconOnly && (
-          <View style={styles.logoSlot}>
-            <XboxLogo size={logoSize} color={isLight ? '#107C10' : '#FFFFFF'} />
-          </View>
-        )}
+        <Pressable
+          focusable={true}
+          accessibilityRole="button"
+          accessibilityLabel={
+            gamertag || t('Profile', {defaultValue: 'Profile'})
+          }
+          onPress={onProfilePress || (() => onSelect('profile'))}
+          style={({pressed, focused}: any) => [
+            styles.avatarSlot,
+            layout.sidebarIconOnly && styles.avatarSlotCompact,
+            {
+              width: avatarSize + 6,
+              height: avatarSize + 6,
+              borderRadius: (avatarSize + 6) / 2,
+              borderColor: focused
+                ? isLight
+                  ? accentColor
+                  : '#39D353'
+                : ringColor + '66',
+            },
+            focused && styles.avatarSlotFocused,
+            pressed && styles.pressed,
+          ]}>
+          {gamerpic ? (
+            <Image
+              source={{uri: gamerpic}}
+              style={{
+                width: avatarSize,
+                height: avatarSize,
+                borderRadius: avatarSize / 2,
+                backgroundColor: CLOUD_PALETTE.surface,
+              }}
+            />
+          ) : (
+            <XboxLogo size={logoSize} color={isLight ? '#107C10' : ringColor} />
+          )}
+        </Pressable>
 
         <View
           style={[
@@ -261,10 +309,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
     borderRightColor: 'rgba(0, 0, 0, 0.08)',
   },
-  logoSlot: {
-    paddingVertical: 10,
+  avatarSlot: {
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1.5,
+    marginBottom: 4,
+  },
+  avatarSlotCompact: {
+    marginBottom: 2,
+  },
+  avatarSlotFocused: {
+    borderWidth: 2,
+    transform: [{scale: 1.06}],
   },
   sidebarNavGroup: {
     flex: 1,
@@ -275,9 +331,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   sidebarNavGroupCompact: {
-    gap: 8,
+    gap: 6,
     paddingHorizontal: 6,
-    paddingTop: 18,
   },
   sidebarItem: {
     width: '100%',
