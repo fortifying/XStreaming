@@ -14,7 +14,16 @@ export type NavAction =
   | 'select'
   | 'back'
   | 'x'
-  | 'y';
+  | 'y'
+  | 'lb'
+  | 'rb'
+  | 'lt'
+  | 'rt'
+  | 'menu'
+  | 'rstick_up'
+  | 'rstick_down';
+
+export type ControllerType = 'xbox' | 'playstation' | 'generic';
 
 export interface GamepadNavHandlers {
   onUp?: () => void;
@@ -25,6 +34,13 @@ export interface GamepadNavHandlers {
   onBack?: () => void;
   onActionX?: () => void;
   onActionY?: () => void;
+  onLB?: () => void;
+  onRB?: () => void;
+  onLT?: () => void;
+  onRT?: () => void;
+  onMenu?: () => void;
+  onRightStickUp?: () => void;
+  onRightStickDown?: () => void;
   enabled?: boolean;
   priority?: number;
 }
@@ -94,15 +110,20 @@ function ensureGlobalNavigationListener() {
 
   DeviceEventEmitter.addListener(
     'onMenuNavigation',
-    (data: {action?: NavAction}) => {
+    (data: {action?: NavAction; controllerType?: ControllerType}) => {
       if (isNavigationSuspended) return;
       if (!data || !data.action) return;
 
+      const isSmoothScroll =
+        data.action === 'rstick_up' || data.action === 'rstick_down';
       const now = Date.now();
-      if (data.action === lastGlobalAction && now - lastGlobalTime < 110) {
+      if (
+        data.action === lastGlobalAction &&
+        now - lastGlobalTime < (isSmoothScroll ? 45 : 110)
+      ) {
         return;
       }
-      if (now - lastGlobalTime < 40) {
+      if (now - lastGlobalTime < (isSmoothScroll ? 30 : 40)) {
         return;
       }
       lastGlobalAction = data.action;
@@ -153,9 +174,55 @@ function ensureGlobalNavigationListener() {
         case 'y':
           handlers.onActionY?.();
           break;
+        case 'lb':
+          handlers.onLB?.();
+          break;
+        case 'rb':
+          handlers.onRB?.();
+          break;
+        case 'lt':
+          handlers.onLT?.();
+          break;
+        case 'rt':
+          handlers.onRT?.();
+          break;
+        case 'menu':
+          handlers.onMenu?.();
+          break;
+        case 'rstick_up':
+          handlers.onRightStickUp?.();
+          break;
+        case 'rstick_down':
+          handlers.onRightStickDown?.();
+          break;
       }
     },
   );
+}
+
+export function useControllerType(): ControllerType {
+  const [controllerType, setControllerType] =
+    useState<ControllerType>('xbox');
+
+  useEffect(() => {
+    const navSub = DeviceEventEmitter.addListener(
+      'onMenuNavigation',
+      (data: {controllerType?: ControllerType}) => {
+        if (
+          data?.controllerType === 'xbox' ||
+          data?.controllerType === 'playstation' ||
+          data?.controllerType === 'generic'
+        ) {
+          setControllerType(data.controllerType);
+        }
+      },
+    );
+    return () => {
+      navSub.remove();
+    };
+  }, []);
+
+  return controllerType;
 }
 
 export function useGamepadConnectedState() {

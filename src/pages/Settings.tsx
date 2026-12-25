@@ -65,6 +65,22 @@ function SettingsScreen({navigation}) {
     },
     onSelect: () => openGroup(focusedIndex),
     onBack: () => navigation.goBack(),
+    onLT: () => {
+      setFocusedIndex(prev => Math.max(0, prev - columns * 3));
+    },
+    onRT: () => {
+      setFocusedIndex(prev =>
+        Math.min(SETTINGS_GROUPS.length - 1, prev + columns * 3),
+      );
+    },
+    onRightStickUp: () => {
+      setFocusedIndex(prev => Math.max(0, prev - columns));
+    },
+    onRightStickDown: () => {
+      setFocusedIndex(prev =>
+        Math.min(SETTINGS_GROUPS.length - 1, prev + columns),
+      );
+    },
   });
 
   const scrollToFocused = React.useCallback((index: number) => {

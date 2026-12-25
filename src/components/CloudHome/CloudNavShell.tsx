@@ -56,6 +56,7 @@ interface CloudSidebarProps {
   gamertag?: string;
   tierTint?: string;
   onProfilePress?: () => void;
+  showNavHints?: boolean;
 }
 
 export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
@@ -69,6 +70,7 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
     gamertag,
     tierTint,
     onProfilePress,
+    showNavHints = false,
   }) => {
     const theme = useTheme();
     const isLight = !theme.dark;
@@ -78,8 +80,8 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
     const logoSize = layout.isTvMode ? 36 : layout.sidebarIconOnly ? 28 : 30;
     const avatarSize = layout.isTvMode ? 44 : layout.sidebarIconOnly ? 34 : 38;
     const ringColor = tierTint || accentColor;
-    const textColor = isLight ? '#1F2937' : CLOUD_PALETTE.textPrimary;
-    const mutedColor = isLight ? '#6B7280' : CLOUD_PALETTE.textSecondary;
+    const textColor = isLight ? '#111827' : CLOUD_PALETTE.textPrimary;
+    const mutedColor = isLight ? '#4B5563' : CLOUD_PALETTE.textSecondary;
 
     return (
       <View
@@ -108,29 +110,41 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
             {
               width: avatarSize + 6,
               height: avatarSize + 6,
-              borderRadius: (avatarSize + 6) / 2,
-              borderColor: focused
-                ? isLight
-                  ? accentColor
-                  : '#39D353'
-                : ringColor + '66',
+              borderRadius: Math.round((avatarSize + 6) / 2),
+              borderColor: focused ? accentColor : ringColor + '66',
+              backgroundColor: isLight ? '#E5E7EB' : CLOUD_PALETTE.surface,
             },
             focused && styles.avatarSlotFocused,
             pressed && styles.pressed,
           ]}>
-          {gamerpic ? (
-            <Image
-              source={{uri: gamerpic}}
-              style={{
-                width: avatarSize,
-                height: avatarSize,
-                borderRadius: avatarSize / 2,
-                backgroundColor: CLOUD_PALETTE.surface,
-              }}
-            />
-          ) : (
-            <XboxLogo size={logoSize} color={isLight ? '#107C10' : ringColor} />
-          )}
+          <View
+            style={{
+              width: avatarSize,
+              height: avatarSize,
+              borderRadius: Math.round(avatarSize / 2),
+              overflow: 'hidden',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: isLight ? '#E5E7EB' : CLOUD_PALETTE.surface,
+            }}>
+            {gamerpic ? (
+              <Image
+                source={{uri: gamerpic}}
+                resizeMode="cover"
+                fadeDuration={0}
+                style={{
+                  width: avatarSize,
+                  height: avatarSize,
+                  borderRadius: Math.round(avatarSize / 2),
+                }}
+              />
+            ) : (
+              <XboxLogo
+                size={logoSize}
+                color={isLight ? '#107C10' : ringColor}
+              />
+            )}
+          </View>
         </Pressable>
 
         <View
@@ -138,6 +152,21 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
             styles.sidebarNavGroup,
             layout.sidebarIconOnly && styles.sidebarNavGroupCompact,
           ]}>
+          {showNavHints && (
+            <View
+              style={[
+                styles.navHintBadge,
+                isLight && styles.navHintBadgeLight,
+              ]}>
+              <Text
+                style={[
+                  styles.navHintBadgeText,
+                  isLight && styles.navHintBadgeTextLight,
+                ]}>
+                LB
+              </Text>
+            </View>
+          )}
           {PRIMARY_NAV_ITEMS.map(item => {
             const isActive = activeKey === item.key;
             const isFocused = focusedKey === item.key;
@@ -163,7 +192,10 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
                     },
                     showFocus && [
                       styles.navItemFocused,
-                      {borderColor: isLight ? accentColor : '#39D353'},
+                      {
+                        borderColor: accentColor,
+                        backgroundColor: accentColor + '22',
+                      },
                     ],
                     pressed && styles.pressed,
                   ];
@@ -188,6 +220,21 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
               </Pressable>
             );
           })}
+          {showNavHints && (
+            <View
+              style={[
+                styles.navHintBadge,
+                isLight && styles.navHintBadgeLight,
+              ]}>
+              <Text
+                style={[
+                  styles.navHintBadgeText,
+                  isLight && styles.navHintBadgeTextLight,
+                ]}>
+                RB
+              </Text>
+            </View>
+          )}
         </View>
 
         <Pressable
@@ -203,7 +250,10 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
               isLight && styles.moreButtonLight,
               showFocus && [
                 styles.navItemFocused,
-                {borderColor: isLight ? accentColor : '#39D353'},
+                {
+                  borderColor: accentColor,
+                  backgroundColor: accentColor + '22',
+                },
               ],
               pressed && styles.pressed,
             ];
@@ -225,14 +275,22 @@ interface CloudBottomNavProps {
   focusedKey?: CloudNavKey | null;
   onSelect: (key: CloudNavKey) => void;
   accentColor: string;
+  showNavHints?: boolean;
 }
 
 export const CloudBottomNav: React.FC<CloudBottomNavProps> = React.memo(
-  ({layout, activeKey, focusedKey = null, onSelect, accentColor}) => {
+  ({
+    layout,
+    activeKey,
+    focusedKey = null,
+    onSelect,
+    accentColor,
+    showNavHints = false,
+  }) => {
     const theme = useTheme();
     const isLight = !theme.dark;
     const {t} = useTranslation();
-    const mutedColor = isLight ? '#6B7280' : CLOUD_PALETTE.textSecondary;
+    const mutedColor = isLight ? '#4B5563' : CLOUD_PALETTE.textSecondary;
 
     return (
       <View
@@ -246,6 +304,21 @@ export const CloudBottomNav: React.FC<CloudBottomNavProps> = React.memo(
             minHeight: layout.bottomNavHeight + layout.safeBottom,
           },
         ]}>
+        {showNavHints && (
+          <View
+            style={[
+              styles.navHintBadgeBottom,
+              isLight && styles.navHintBadgeLight,
+            ]}>
+            <Text
+              style={[
+                styles.navHintBadgeText,
+                isLight && styles.navHintBadgeTextLight,
+              ]}>
+              LB
+            </Text>
+          </View>
+        )}
         {PRIMARY_NAV_ITEMS.map(item => {
           const isActive = activeKey === item.key;
           const isFocused = focusedKey === item.key;
@@ -263,7 +336,7 @@ export const CloudBottomNav: React.FC<CloudBottomNavProps> = React.memo(
                 styles.bottomNavItem,
                 (isFocused || focused) && [
                   styles.bottomNavItemFocused,
-                  {borderColor: isLight ? accentColor : '#39D353'},
+                  {borderColor: accentColor},
                 ],
                 pressed && styles.pressed,
               ]}>
@@ -292,6 +365,21 @@ export const CloudBottomNav: React.FC<CloudBottomNavProps> = React.memo(
             </Pressable>
           );
         })}
+        {showNavHints && (
+          <View
+            style={[
+              styles.navHintBadgeBottom,
+              isLight && styles.navHintBadgeLight,
+            ]}>
+            <Text
+              style={[
+                styles.navHintBadgeText,
+                isLight && styles.navHintBadgeTextLight,
+              ]}>
+              RB
+            </Text>
+          </View>
+        )}
       </View>
     );
   },
@@ -306,13 +394,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   sidebarLight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    borderRightColor: 'rgba(0, 0, 0, 0.08)',
+    backgroundColor: '#FFFFFF',
+    borderRightColor: 'rgba(17, 24, 39, 0.09)',
   },
   avatarSlot: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 2,
+    overflow: 'hidden',
     marginBottom: 4,
   },
   avatarSlotCompact: {
@@ -385,8 +474,8 @@ const styles = StyleSheet.create({
     borderRadius: 25,
   },
   moreButtonLight: {
-    backgroundColor: '#F3F4F6',
-    borderColor: 'rgba(0, 0, 0, 0.1)',
+    backgroundColor: '#F1F3F6',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
   },
   navItemFocused: {
     borderWidth: 2,
@@ -403,8 +492,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   bottomNavLight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    borderTopColor: 'rgba(0, 0, 0, 0.08)',
+    backgroundColor: '#FFFFFF',
+    borderTopColor: 'rgba(17, 24, 39, 0.09)',
   },
   bottomNavItem: {
     flex: 1,
@@ -436,6 +525,34 @@ const styles = StyleSheet.create({
   },
   bottomNavLabelActive: {
     fontWeight: '700',
+  },
+  navHintBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    marginVertical: 2,
+  },
+  navHintBadgeBottom: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    marginHorizontal: 2,
+  },
+  navHintBadgeLight: {
+    backgroundColor: 'rgba(17, 24, 39, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(17, 24, 39, 0.10)',
+  },
+  navHintBadgeText: {
+    color: '#F5F5F5',
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  navHintBadgeTextLight: {
+    color: '#1F2937',
   },
   pressed: {
     opacity: 0.78,

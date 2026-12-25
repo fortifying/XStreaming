@@ -705,6 +705,7 @@ interface CarouselSectionProps {
   onShowAll: (categoryKey: any) => void;
   sectionRefCallback: (ref: any) => void;
   onMomentumScrollEndCallback: (e: any) => void;
+  onSectionLayout?: (sectionId: string, y: number, height: number) => void;
   t: (key: string) => string;
 }
 
@@ -733,6 +734,7 @@ const CarouselSection = React.memo<CarouselSectionProps>(
     onShowAll,
     sectionRefCallback,
     onMomentumScrollEndCallback,
+    onSectionLayout,
     t,
   }) => {
     if (!data || data.length === 0) return null;
@@ -873,6 +875,16 @@ const CarouselSection = React.memo<CarouselSectionProps>(
 
     return (
       <View
+        onLayout={
+          onSectionLayout
+            ? e =>
+                onSectionLayout(
+                  idPrefix,
+                  e.nativeEvent.layout.y,
+                  e.nativeEvent.layout.height,
+                )
+            : undefined
+        }
         style={[
           styles.carouselSection,
           isLandscape && styles.carouselSectionLandscape,
@@ -1136,6 +1148,7 @@ function CloudScreen({ navigation, route }: any) {
   const [showSortModal, setShowSortModal] = React.useState(false);
   const [showFilterModal, setShowFilterModal] = React.useState(false);
   const [showMoreModal, setShowMoreModal] = React.useState(false);
+  const [moreFocusedIndex, setMoreFocusedIndex] = React.useState(0);
   const [heroIndex, setHeroIndex] = React.useState(0);
 
   // USB controller state
@@ -1175,6 +1188,11 @@ function CloudScreen({ navigation, route }: any) {
 
   const flatListRef = React.useRef<any>(null);
   const currentScrollOffsetRef = React.useRef<number>(0);
+  const listViewportHeightRef = React.useRef<number>(0);
+  const sectionLayoutsRef = React.useRef<
+    Record<string, { y: number; height: number }>
+  >({});
+  const gridTopRef = React.useRef<number | null>(null);
   const hasFetchedGamesRef = React.useRef(!!initialCache);
 
   // Orientation and responsive layout engine (portrait, mobile landscape, tablet, desktop, TV)
@@ -1211,7 +1229,7 @@ function CloudScreen({ navigation, route }: any) {
   const cardHeight = layout.gridCardHeight;
   const horizontalCardWidth = layout.horizontalCardWidth;
   const horizontalCardHeight = layout.horizontalCardHeight;
-  const pageSize = layout.isTvMode ? 18 : 12;
+  const pageSize = layout.numColumns * (layout.isLandscape ? 4 : 5);
 
   // Unique account identifier for caching and isolation
   const userKey = React.useMemo(() => {
@@ -2220,8 +2238,11 @@ function CloudScreen({ navigation, route }: any) {
   } | null>(null);
   const [focusedSection, setFocusedSection] = React.useState<string>('recent');
   const [focusedIndex, setFocusedIndex] = React.useState<number>(0);
+  const [focusedHeroAction, setFocusedHeroAction] = React.useState<
+    'play' | 'star'
+  >('play');
   const [focusedHeaderItem, setFocusedHeaderItem] = React.useState<
-    'search' | 'sort' | 'filter' | 'region' | 'settings' | 'back'
+    'playtime' | 'search' | 'sort' | 'filter' | 'region' | 'back'
   >('search');
 
   // Available sections list for controller navigation
@@ -2230,7 +2251,7 @@ function CloudScreen({ navigation, route }: any) {
     if (filterCategory !== 'all' || keyword.length > 0) {
       return [{ id: 'grid', data: pagedTitles, hasMore: hasMoreGrid }];
     }
-    const maxItems = Platform.isTV ? 6 : 10;
+    const maxItems = layout.isTvMode ? 10 : 12;
     const list: {
       id: string;
       data: any[];
@@ -2326,14 +2347,14 @@ function CloudScreen({ navigation, route }: any) {
   // Available header items depending on current view
   const headerItems = React.useMemo(() => {
     if (filterCategory !== 'all') {
-      return ['back', 'search', 'sort', 'region', 'settings'] as const;
+      return ['playtime', 'back', 'search', 'sort', 'region'] as const;
     }
-    return ['search', 'sort', 'filter', 'region', 'settings'] as const;
+    return ['playtime', 'search', 'sort', 'filter', 'region'] as const;
   }, [filterCategory]);
 
   // Keep focus state valid when categories or lists change
   React.useEffect(() => {
-    if (focusedSection === 'header') return;
+    if (focusedSection === 'header' || focusedSection === 'hero') return;
     if (availableSections.length > 0) {
       const currentExists = availableSections.some(
         s => s.id === focusedSection,
@@ -2499,6 +2520,87 @@ function CloudScreen({ navigation, route }: any) {
     return () => backHandler.remove();
   }, [isScreenFocused, filterCategory, handleBackToHome]);
 
+  const heroItems = React.useMemo(() => {
+    const merged: any[] = [];
+    const seen = new Set<string>();
+    for (const src of [
+      recentTitles,
+      playWithGamePassTitles,
+      newTitles,
+      titles,
+    ]) {
+      for (const item of src) {
+        const id = String(
+          item?.productId || item?.XCloudTitleId || item?.titleId || '',
+        );
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        merged.push(item);
+        if (merged.length >= 4) return merged;
+      }
+    }
+    return merged;
+  }, [recentTitles, playWithGamePassTitles, newTitles, titles]);
+
+  const isHeroVisible =
+    layout.showHero &&
+    heroItems.length > 0 &&
+    filterCategory === 'all' &&
+    keyword.length === 0;
+  const heroOffset = isHeroVisible
+    ? layout.heroHeight +
+      (layout.isTvMode ? 20 : layout.isCompactHeight ? 10 : 14) -
+      6
+    : 0;
+
+  const lastFocusedIndexBySectionRef = React.useRef<Record<string, number>>({});
+
+  React.useEffect(() => {
+    if (focusedSection !== 'header' && focusedSection !== 'hero') {
+      lastFocusedIndexBySectionRef.current[focusedSection] = focusedIndex;
+    }
+  }, [focusedSection, focusedIndex]);
+
+  const restoreFocusToSection = (section: {
+    id: string;
+    data: any[];
+    hasMore?: boolean;
+  }) => {
+    const maxIdx = Math.max(
+      0,
+      section.hasMore ? section.data.length : section.data.length - 1,
+    );
+    const savedIdx = lastFocusedIndexBySectionRef.current[section.id];
+    const targetIdx =
+      typeof savedIdx === 'number'
+        ? Math.max(0, Math.min(savedIdx, maxIdx))
+        : 0;
+    setFocusedSection(section.id);
+    setFocusedIndex(targetIdx);
+
+    if (section.id !== 'grid') {
+      const currentLeft = carouselScrollLeftMap.current[section.id] || 0;
+      if (targetIdx < currentLeft) {
+        carouselScrollLeftMap.current[section.id] = targetIdx;
+        try {
+          sectionListRefs.current[section.id]?.scrollToOffset?.({
+            offset: targetIdx * (horizontalCardWidth + GAP),
+            animated: true,
+          });
+        } catch (e) { }
+      } else if (targetIdx >= currentLeft + visibleCardsCount) {
+        const newLeft = Math.max(0, targetIdx - visibleCardsCount + 1);
+        carouselScrollLeftMap.current[section.id] = newLeft;
+        try {
+          sectionListRefs.current[section.id]?.scrollToOffset?.({
+            offset: newLeft * (horizontalCardWidth + GAP),
+            animated: true,
+          });
+        } catch (e) { }
+      }
+    }
+  };
+
   const navigateHeader = (direction: 'up' | 'down' | 'left' | 'right') => {
     if (isLandscape) {
       const curIdx = headerItems.indexOf(focusedHeaderItem as any);
@@ -2511,9 +2613,12 @@ function CloudScreen({ navigation, route }: any) {
           setFocusedHeaderItem(headerItems[curIdx + 1]);
         }
       } else if (direction === 'down') {
-        if (availableSections.length > 0) {
-          setFocusedSection(availableSections[0].id);
-          setFocusedIndex(0);
+        if (isHeroVisible) {
+          setFocusedSection('hero');
+          setFocusedHeroAction('play');
+          flatListRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+        } else if (availableSections.length > 0) {
+          restoreFocusToSection(availableSections[0]);
         }
       }
       return;
@@ -2521,12 +2626,12 @@ function CloudScreen({ navigation, route }: any) {
 
     // Portrait 2D navigation
     if (direction === 'left') {
-      if (focusedHeaderItem === 'settings') setFocusedHeaderItem('region');
+      if (focusedHeaderItem === 'region') setFocusedHeaderItem('playtime');
       else if (focusedHeaderItem === 'filter') setFocusedHeaderItem('sort');
       else if (focusedHeaderItem === 'sort' && filterCategory !== 'all')
         setFocusedHeaderItem('back');
     } else if (direction === 'right') {
-      if (focusedHeaderItem === 'region') setFocusedHeaderItem('settings');
+      if (focusedHeaderItem === 'playtime') setFocusedHeaderItem('region');
       else if (focusedHeaderItem === 'sort' && filterCategory === 'all')
         setFocusedHeaderItem('filter');
       else if (focusedHeaderItem === 'back') setFocusedHeaderItem('sort');
@@ -2538,22 +2643,89 @@ function CloudScreen({ navigation, route }: any) {
       ) {
         setFocusedHeaderItem('search');
       } else if (focusedHeaderItem === 'search') {
-        setFocusedHeaderItem('region');
+        setFocusedHeaderItem('playtime');
       }
     } else if (direction === 'down') {
-      if (focusedHeaderItem === 'region' || focusedHeaderItem === 'settings') {
+      if (focusedHeaderItem === 'playtime' || focusedHeaderItem === 'region') {
         setFocusedHeaderItem('search');
       } else if (focusedHeaderItem === 'search') {
         setFocusedHeaderItem(filterCategory !== 'all' ? 'back' : 'sort');
-      } else {
-        // Drop down into games catalog
-        if (availableSections.length > 0) {
-          setFocusedSection(availableSections[0].id);
-          setFocusedIndex(0);
-        }
+      } else if (availableSections.length > 0) {
+        restoreFocusToSection(availableSections[0]);
       }
     }
   };
+
+  const handleSectionLayout = React.useCallback(
+    (sectionId: string, y: number, height: number) => {
+      sectionLayoutsRef.current[sectionId] = { y, height };
+    },
+    [],
+  );
+
+  const getSectionBounds = React.useCallback(
+    (sectionId: string, fallbackIndex: number) => {
+      const measured = sectionLayoutsRef.current[sectionId];
+      if (measured && measured.height > 0) {
+        return {
+          top: measured.y,
+          bottom: measured.y + measured.height,
+        };
+      }
+      const top = heroOffset + fallbackIndex * secHeight;
+      return { top, bottom: top + secHeight };
+    },
+    [heroOffset, secHeight],
+  );
+
+  // Reset measured section/grid coordinates whenever active catalog view changes
+  React.useEffect(() => {
+    sectionLayoutsRef.current = {};
+    gridTopRef.current = null;
+  }, [filterCategory, keyword, screenWidth, screenHeight]);
+
+  const getGridTop = React.useCallback(
+    (carouselsCount: number) => {
+      if (carouselsCount === 0) {
+        return 0;
+      }
+      if (gridTopRef.current !== null && gridTopRef.current > 0) {
+        return gridTopRef.current;
+      }
+      return heroOffset + carouselsCount * secHeight;
+    },
+    [heroOffset, secHeight],
+  );
+
+  const ensureRangeVisible = React.useCallback(
+    (topY: number, bottomY: number) => {
+      const viewportH =
+        listViewportHeightRef.current > 0
+          ? listViewportHeightRef.current
+          : isLandscape
+            ? screenHeight - 56
+            : screenHeight - (layout.bottomNavHeight + 145);
+      const hintsReserve =
+        isGamepadActive || Platform.isTV ? (isLandscape ? 52 : 112) : 0;
+      const topMargin = 12;
+      const bottomMargin = 14 + hintsReserve;
+      const visibleH = Math.max(80, viewportH - bottomMargin);
+      const currentScrollY = currentScrollOffsetRef.current || 0;
+
+      if (bottomY > currentScrollY + visibleH) {
+        flatListRef.current?.scrollToOffset?.({
+          offset: Math.max(0, bottomY - visibleH),
+          animated: true,
+        });
+      } else if (topY < currentScrollY + topMargin) {
+        flatListRef.current?.scrollToOffset?.({
+          offset: Math.max(0, topY - topMargin),
+          animated: true,
+        });
+      }
+    },
+    [isLandscape, screenHeight, layout.bottomNavHeight, isGamepadActive],
+  );
 
   // Event-driven Gamepad & Remote Navigation Engine
   useGamepadNavigation({
@@ -2570,6 +2742,10 @@ function CloudScreen({ navigation, route }: any) {
         navigateHeader('right');
         return;
       }
+      if (focusedSection === 'hero') {
+        setFocusedHeroAction('star');
+        return;
+      }
 
       const curSec = availableSections.find(s => s.id === focusedSection);
       if (!curSec || !curSec.data.length) return;
@@ -2584,12 +2760,9 @@ function CloudScreen({ navigation, route }: any) {
             const carouselsCount = availableSections.filter(
               s => s.id !== 'grid',
             ).length;
-            const offset =
-              carouselsCount * secHeight + nextRow * (cardHeight + 10);
-            flatListRef.current?.scrollToOffset?.({
-              offset,
-              animated: true,
-            });
+            const rowTop =
+              getGridTop(carouselsCount) + nextRow * (cardHeight + GAP);
+            ensureRangeVisible(rowTop, rowTop + cardHeight + GAP);
           }
         }
       } else {
@@ -2629,6 +2802,10 @@ function CloudScreen({ navigation, route }: any) {
         navigateHeader('left');
         return;
       }
+      if (focusedSection === 'hero') {
+        setFocusedHeroAction('play');
+        return;
+      }
 
       if (focusedIndex > 0) {
         const prevIdx = focusedIndex - 1;
@@ -2641,12 +2818,9 @@ function CloudScreen({ navigation, route }: any) {
             const carouselsCount = availableSections.filter(
               s => s.id !== 'grid',
             ).length;
-            const offset =
-              carouselsCount * secHeight + prevRow * (cardHeight + 10);
-            flatListRef.current?.scrollToOffset?.({
-              offset,
-              animated: true,
-            });
+            const rowTop =
+              getGridTop(carouselsCount) + prevRow * (cardHeight + GAP);
+            ensureRangeVisible(rowTop, rowTop + cardHeight + GAP);
           }
         } else {
           const currentLeft =
@@ -2669,13 +2843,25 @@ function CloudScreen({ navigation, route }: any) {
         navigateHeader('down');
         return;
       }
+      if (focusedSection === 'hero') {
+        if (availableSections.length > 0) {
+          restoreFocusToSection(availableSections[0]);
+          flatListRef.current?.scrollToOffset?.({
+            offset: Math.max(0, heroOffset - 12),
+            animated: true,
+          });
+        }
+        return;
+      }
 
       const curSecIdx = availableSections.findIndex(
         s => s.id === focusedSection,
       );
       if (curSecIdx < 0) return;
 
-      const viewportH = isLandscape ? screenHeight - 70 : screenHeight - 120;
+      const viewportH = isLandscape
+        ? screenHeight - 56
+        : screenHeight - (layout.bottomNavHeight + 145);
       const currentScrollY = currentScrollOffsetRef.current || 0;
 
       if (focusedSection === 'grid') {
@@ -2688,19 +2874,9 @@ function CloudScreen({ navigation, route }: any) {
             s => s.id !== 'grid',
           ).length;
           const rowTop =
-            carouselsCount * secHeight + nextRow * (cardHeight + 10);
-          const rowBottom = rowTop + cardHeight + 10;
-          if (rowBottom > currentScrollY + viewportH) {
-            flatListRef.current?.scrollToOffset?.({
-              offset: rowBottom - viewportH + 20,
-              animated: true,
-            });
-          } else if (rowTop < currentScrollY) {
-            flatListRef.current?.scrollToOffset?.({
-              offset: Math.max(0, rowTop - 20),
-              animated: true,
-            });
-          }
+            getGridTop(carouselsCount) + nextRow * (cardHeight + GAP);
+          const rowBottom = rowTop + cardHeight + GAP;
+          ensureRangeVisible(rowTop, rowBottom);
         } else if (curSec.hasMore && focusedIndex < curSec.data.length) {
           setFocusedIndex(curSec.data.length);
           flatListRef.current?.scrollToEnd?.({ animated: true });
@@ -2719,30 +2895,11 @@ function CloudScreen({ navigation, route }: any) {
             const carouselsCount = availableSections.filter(
               s => s.id !== 'grid',
             ).length;
-            const gridTop = carouselsCount * secHeight;
-            if (
-              gridTop + (cardHeight + 10) > currentScrollY + viewportH ||
-              gridTop < currentScrollY
-            ) {
-              flatListRef.current?.scrollToOffset?.({
-                offset: Math.max(0, gridTop - 20),
-                animated: true,
-              });
-            }
+            const gridTop = getGridTop(carouselsCount);
+            ensureRangeVisible(gridTop, gridTop + cardHeight + GAP);
           } else {
-            const targetSecTop = (curSecIdx + 1) * secHeight;
-            const targetSecBottom = targetSecTop + secHeight;
-            if (targetSecBottom > currentScrollY + viewportH) {
-              flatListRef.current?.scrollToOffset?.({
-                offset: targetSecBottom - viewportH + 20,
-                animated: true,
-              });
-            } else if (targetSecTop < currentScrollY) {
-              flatListRef.current?.scrollToOffset?.({
-                offset: Math.max(0, targetSecTop - 20),
-                animated: true,
-              });
-            }
+            const bounds = getSectionBounds(nextSec.id, curSecIdx + 1);
+            ensureRangeVisible(bounds.top, bounds.bottom);
 
             const nextSecLeft = carouselScrollLeftMap.current[nextSec.id] || 0;
             if (nextIdx < nextSecLeft) {
@@ -2772,13 +2929,21 @@ function CloudScreen({ navigation, route }: any) {
         navigateHeader('up');
         return;
       }
+      if (focusedSection === 'hero') {
+        setFocusedSection('header');
+        setFocusedHeaderItem('playtime');
+        flatListRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+        return;
+      }
 
       const curSecIdx = availableSections.findIndex(
         s => s.id === focusedSection,
       );
       if (curSecIdx < 0) return;
 
-      const viewportH = isLandscape ? screenHeight - 70 : screenHeight - 120;
+      const viewportH = isLandscape
+        ? screenHeight - 56
+        : screenHeight - (layout.bottomNavHeight + 145);
       const currentScrollY = currentScrollOffsetRef.current || 0;
 
       if (focusedSection === 'grid') {
@@ -2801,13 +2966,8 @@ function CloudScreen({ navigation, route }: any) {
             s => s.id !== 'grid',
           ).length;
           const rowTop =
-            carouselsCount * secHeight + prevRow * (cardHeight + 10);
-          if (rowTop < currentScrollY) {
-            flatListRef.current?.scrollToOffset?.({
-              offset: Math.max(0, rowTop - 20),
-              animated: true,
-            });
-          }
+            getGridTop(carouselsCount) + prevRow * (cardHeight + GAP);
+          ensureRangeVisible(rowTop, rowTop + cardHeight + GAP);
         } else {
           // At top row of grid
           if (curSecIdx > 0) {
@@ -2818,21 +2978,16 @@ function CloudScreen({ navigation, route }: any) {
               : prevSec.data.length - 1;
             const nextIdx = Math.min(focusedIndex, maxIdx);
             setFocusedIndex(nextIdx);
-            const targetSecTop = (curSecIdx - 1) * secHeight;
-            const targetSecBottom = targetSecTop + secHeight;
-            if (targetSecTop < currentScrollY) {
-              flatListRef.current?.scrollToOffset?.({
-                offset: Math.max(0, targetSecTop - 20),
-                animated: true,
-              });
-            } else if (targetSecBottom > currentScrollY + viewportH) {
-              flatListRef.current?.scrollToOffset?.({
-                offset: targetSecBottom - viewportH + 20,
-                animated: true,
-              });
-            }
+            const bounds = getSectionBounds(prevSec.id, curSecIdx - 1);
+            ensureRangeVisible(bounds.top, bounds.bottom);
+          } else if (isHeroVisible) {
+            setFocusedSection('hero');
+            setFocusedHeroAction('play');
+            flatListRef.current?.scrollToOffset?.({
+              offset: 0,
+              animated: true,
+            });
           } else {
-            // No sections above: move up to header
             setFocusedSection('header');
             setFocusedHeaderItem(
               filterCategory !== 'all'
@@ -2856,26 +3011,15 @@ function CloudScreen({ navigation, route }: any) {
             : prevSec.data.length - 1;
           const nextIdx = Math.min(focusedIndex, maxIdx);
           setFocusedIndex(nextIdx);
-          const targetSecTop = (curSecIdx - 1) * secHeight;
-          const targetSecBottom = targetSecTop + secHeight;
-          if (targetSecTop < currentScrollY) {
-            flatListRef.current?.scrollToOffset?.({
-              offset: Math.max(0, targetSecTop - 20),
-              animated: true,
-            });
-          } else if (targetSecBottom > currentScrollY + viewportH) {
-            flatListRef.current?.scrollToOffset?.({
-              offset: targetSecBottom - viewportH + 20,
-              animated: true,
-            });
-          }
+          const bounds = getSectionBounds(prevSec.id, curSecIdx - 1);
+          ensureRangeVisible(bounds.top, bounds.bottom);
 
           const prevSecLeft = carouselScrollLeftMap.current[prevSec.id] || 0;
           if (nextIdx < prevSecLeft) {
             carouselScrollLeftMap.current[prevSec.id] = nextIdx;
             try {
               sectionListRefs.current[prevSec.id]?.scrollToOffset?.({
-                offset: nextIdx * (horizontalCardWidth + 10),
+                offset: nextIdx * (horizontalCardWidth + GAP),
                 animated: false,
               });
             } catch (e) { }
@@ -2884,13 +3028,19 @@ function CloudScreen({ navigation, route }: any) {
             carouselScrollLeftMap.current[prevSec.id] = newLeft;
             try {
               sectionListRefs.current[prevSec.id]?.scrollToOffset?.({
-                offset: newLeft * (horizontalCardWidth + 10),
+                offset: newLeft * (horizontalCardWidth + GAP),
                 animated: false,
               });
             } catch (e) { }
           }
+        } else if (isHeroVisible) {
+          setFocusedSection('hero');
+          setFocusedHeroAction('play');
+          flatListRef.current?.scrollToOffset?.({
+            offset: 0,
+            animated: true,
+          });
         } else {
-          // Top carousel: move up to header
           setFocusedSection('header');
           setFocusedHeaderItem(
             filterCategory !== 'all' ? 'back' : isLandscape ? 'search' : 'sort',
@@ -2905,6 +3055,10 @@ function CloudScreen({ navigation, route }: any) {
     onSelect: () => {
       if (focusedSection === 'header') {
         switch (focusedHeaderItem) {
+          case 'playtime':
+            setShowPlaytimeModal(true);
+            refreshLiveCloudPlaytime();
+            break;
           case 'search':
             handleOpenSearch();
             break;
@@ -2917,12 +3071,21 @@ function CloudScreen({ navigation, route }: any) {
           case 'region':
             setShowRegionModal(true);
             break;
-          case 'settings':
-            navigation.navigate('Settings');
-            break;
           case 'back':
             handleBackToHome();
             break;
+        }
+        return;
+      }
+
+      if (focusedSection === 'hero') {
+        const activeHeroItem =
+          heroItems[Math.min(heroIndex, Math.max(0, heroItems.length - 1))];
+        if (!activeHeroItem) return;
+        if (focusedHeroAction === 'play') {
+          handleDirectPlay(activeHeroItem);
+        } else {
+          handleToggleStar(activeHeroItem);
         }
         return;
       }
@@ -2931,7 +3094,11 @@ function CloudScreen({ navigation, route }: any) {
       if (!curSec) return;
 
       if (curSec.hasMore && focusedIndex === curSec.data.length) {
-        handleShowAll(curSec.categoryKey);
+        if (focusedSection === 'grid') {
+          loadMoreData();
+        } else {
+          handleShowAll(curSec.categoryKey);
+        }
         return;
       }
 
@@ -2960,6 +3127,71 @@ function CloudScreen({ navigation, route }: any) {
         navigation.goBack();
       }
     },
+    onLB: () => {
+      if (filterCategory === 'library') {
+        handleShowAll('play_gamepass');
+      } else if (filterCategory === 'play_gamepass') {
+        handleBackToHome();
+      }
+    },
+    onRB: () => {
+      if (filterCategory === 'all') {
+        handleShowAll('play_gamepass');
+      } else if (filterCategory === 'play_gamepass') {
+        handleShowAll('library');
+      } else if (filterCategory === 'library') {
+        navigation.navigate('Friends');
+      }
+    },
+    onLT: () => {
+      const nextOffset = Math.max(
+        0,
+        (currentScrollOffsetRef.current || 0) - Math.round(screenHeight * 0.65),
+      );
+      flatListRef.current?.scrollToOffset?.({ offset: nextOffset, animated: true });
+    },
+    onRT: () => {
+      const nextOffset =
+        (currentScrollOffsetRef.current || 0) + Math.round(screenHeight * 0.65);
+      flatListRef.current?.scrollToOffset?.({ offset: nextOffset, animated: true });
+    },
+    onRightStickUp: () => {
+      const nextOffset = Math.max(
+        0,
+        (currentScrollOffsetRef.current || 0) - 160,
+      );
+      flatListRef.current?.scrollToOffset?.({ offset: nextOffset, animated: false });
+    },
+    onRightStickDown: () => {
+      const nextOffset = (currentScrollOffsetRef.current || 0) + 160;
+      flatListRef.current?.scrollToOffset?.({ offset: nextOffset, animated: false });
+    },
+    onMenu: () => {
+      setMoreFocusedIndex(0);
+      setShowMoreModal(prev => !prev);
+    },
+  });
+
+  // Controller trap for the More quick-actions modal
+  useGamepadNavigation({
+    enabled: isScreenFocused && showMoreModal,
+    priority: 25,
+    onUp: () => {
+      setMoreFocusedIndex(prev => (prev > 0 ? prev - 1 : 4));
+    },
+    onDown: () => {
+      setMoreFocusedIndex(prev => (prev < 4 ? prev + 1 : 0));
+    },
+    onSelect: () => {
+      setShowMoreModal(false);
+      if (moreFocusedIndex === 0) handleOpenSearch();
+      else if (moreFocusedIndex === 1) navigation.navigate('Friends');
+      else if (moreFocusedIndex === 2) navigation.navigate('Achivements');
+      else if (moreFocusedIndex === 3) navigation.navigate('History');
+      else if (moreFocusedIndex === 4) navigation.navigate('Settings');
+    },
+    onBack: () => setShowMoreModal(false),
+    onMenu: () => setShowMoreModal(false),
   });
 
   const sectionRefCallbacks = React.useMemo(() => {
@@ -3020,28 +3252,6 @@ function CloudScreen({ navigation, route }: any) {
         ? 'library'
         : 'home';
 
-  const heroItems = React.useMemo(() => {
-    const merged: any[] = [];
-    const seen = new Set<string>();
-    for (const src of [
-      recentTitles,
-      playWithGamePassTitles,
-      newTitles,
-      titles,
-    ]) {
-      for (const item of src) {
-        const id = String(
-          item?.productId || item?.XCloudTitleId || item?.titleId || '',
-        );
-        if (!id || seen.has(id)) continue;
-        seen.add(id);
-        merged.push(item);
-        if (merged.length >= 4) return merged;
-      }
-    }
-    return merged;
-  }, [recentTitles, playWithGamePassTitles, newTitles, titles]);
-
   const carouselsHeader = React.useMemo(() => {
     if (filterCategory !== 'all' || keyword.length > 0) {
       return null;
@@ -3065,6 +3275,11 @@ function CloudScreen({ navigation, route }: any) {
               isTvMode={layout.isTvMode}
               compact={layout.isCompactHeight}
               isGamepadActive={isGamepadActive}
+              focusedAction={
+                isGamepadActive && focusedSection === 'hero'
+                  ? focusedHeroAction
+                  : null
+              }
               accentColor={primary}
               isStarred={isItemStarred}
               onPlay={handleDirectPlay}
@@ -3096,6 +3311,7 @@ function CloudScreen({ navigation, route }: any) {
           onShowAll={handleShowAll}
           sectionRefCallback={sectionRefCallbacks.recent}
           onMomentumScrollEndCallback={momentumCallbacks.recent}
+          onSectionLayout={handleSectionLayout}
           t={t}
         />
         {favoriteTitles.length > 0 && (
@@ -3122,6 +3338,7 @@ function CloudScreen({ navigation, route }: any) {
             onShowAll={handleShowAll}
             sectionRefCallback={sectionRefCallbacks.favorites}
             onMomentumScrollEndCallback={momentumCallbacks.favorites}
+            onSectionLayout={handleSectionLayout}
             t={t}
           />
         )}
@@ -3150,6 +3367,7 @@ function CloudScreen({ navigation, route }: any) {
             onShowAll={handleShowAll}
             sectionRefCallback={sectionRefCallbacks.free_ads}
             onMomentumScrollEndCallback={momentumCallbacks.free_ads}
+            onSectionLayout={handleSectionLayout}
             t={t}
           />
         )}
@@ -3176,6 +3394,7 @@ function CloudScreen({ navigation, route }: any) {
           onShowAll={handleShowAll}
           sectionRefCallback={sectionRefCallbacks.gp}
           onMomentumScrollEndCallback={momentumCallbacks.gp}
+          onSectionLayout={handleSectionLayout}
           t={t}
         />
         <CarouselSection
@@ -3201,6 +3420,7 @@ function CloudScreen({ navigation, route }: any) {
           onShowAll={handleShowAll}
           sectionRefCallback={sectionRefCallbacks.new}
           onMomentumScrollEndCallback={momentumCallbacks.new}
+          onSectionLayout={handleSectionLayout}
           t={t}
         />
         {!isFreeTier && (
@@ -3227,6 +3447,7 @@ function CloudScreen({ navigation, route }: any) {
             onShowAll={handleShowAll}
             sectionRefCallback={sectionRefCallbacks.ubi}
             onMomentumScrollEndCallback={momentumCallbacks.ubi}
+            onSectionLayout={handleSectionLayout}
             t={t}
           />
         )}
@@ -3253,6 +3474,7 @@ function CloudScreen({ navigation, route }: any) {
           onShowAll={handleShowAll}
           sectionRefCallback={sectionRefCallbacks.own}
           onMomentumScrollEndCallback={momentumCallbacks.own}
+          onSectionLayout={handleSectionLayout}
           t={t}
         />
         <CarouselSection
@@ -3278,9 +3500,15 @@ function CloudScreen({ navigation, route }: any) {
           onShowAll={handleShowAll}
           sectionRefCallback={sectionRefCallbacks.leave}
           onMomentumScrollEndCallback={momentumCallbacks.leave}
+          onSectionLayout={handleSectionLayout}
           t={t}
         />
-        <View style={styles.catalogDividerHeader}>
+        <View
+          style={styles.catalogDividerHeader}
+          onLayout={e => {
+            gridTopRef.current =
+              e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+          }}>
           <Text
             style={[
               styles.catalogSectionTitle,
@@ -3315,6 +3543,8 @@ function CloudScreen({ navigation, route }: any) {
     PADDING_H,
     heroItems,
     heroIndex,
+    focusedSection,
+    focusedHeroAction,
     starTitles,
     primary,
     isLight,
@@ -3328,6 +3558,7 @@ function CloudScreen({ navigation, route }: any) {
     handleShowAll,
     sectionRefCallbacks,
     momentumCallbacks,
+    handleSectionLayout,
     t,
   ]);
 
@@ -3483,10 +3714,10 @@ function CloudScreen({ navigation, route }: any) {
     isGamepadActive &&
     focusedSection === 'header' &&
     focusedHeaderItem === 'region';
-  const isSettingsFocused =
+  const isPlaytimeFocused =
     isGamepadActive &&
     focusedSection === 'header' &&
-    focusedHeaderItem === 'settings';
+    focusedHeaderItem === 'playtime';
   const isSearchFocused =
     isGamepadActive &&
     focusedSection === 'header' &&
@@ -3506,6 +3737,13 @@ function CloudScreen({ navigation, route }: any) {
 
   // Contextual hints for gamepad HUD
   const gamepadHints: GamepadHintItem[] = React.useMemo(() => {
+    if (showMoreModal) {
+      return [
+        { button: 'A', label: t('Select') },
+        { button: 'B', label: t('Close') || t('Back') },
+      ];
+    }
+
     if (showRegionModal || showSortModal || showFilterModal) {
       return [
         { button: 'A', label: t('Select') },
@@ -3531,6 +3769,15 @@ function CloudScreen({ navigation, route }: any) {
     }
 
     if (availableSections.length === 1 && availableSections[0].id === 'grid') {
+      const gridSec = availableSections[0];
+      const isLoadMoreFocused =
+        gridSec.hasMore && focusedIndex === gridSec.data.length;
+      if (isLoadMoreFocused) {
+        return [
+          { button: 'A', label: t('Load more') },
+          { button: 'B', label: t('Back') },
+        ];
+      }
       return [
         { button: 'A', label: t('Details') },
         { button: 'X', label: t('Direct Play') },
@@ -3554,6 +3801,7 @@ function CloudScreen({ navigation, route }: any) {
           { button: 'A', label: t('Details') },
           { button: 'X', label: t('Direct Play') },
           { button: 'Y', label: t('Show all') },
+          { button: 'MENU', label: t('More') },
           { button: 'B', label: t('Back') },
         ];
       }
@@ -3586,7 +3834,7 @@ function CloudScreen({ navigation, route }: any) {
     <View
       style={[
         styles.rootContainer,
-        { backgroundColor: isLight ? '#FCFBFF' : CLOUD_PALETTE.bg },
+        { backgroundColor: isLight ? '#F1F3F6' : CLOUD_PALETTE.bg },
       ]}
       onTouchStart={() => {
         if (!Platform.isTV) setIsGamepadActive(false);
@@ -3617,6 +3865,7 @@ function CloudScreen({ navigation, route }: any) {
               gamerpic={gamerpic}
               gamertag={gamertag}
               tierTint={displayTier !== 'Free' ? tierBadgeMeta.tint : undefined}
+              showNavHints={isGamepadActive || Platform.isTV}
               onProfilePress={() => {
                 setShowPlaytimeModal(true);
                 refreshLiveCloudPlaytime();
@@ -3634,6 +3883,7 @@ function CloudScreen({ navigation, route }: any) {
               styles.topHeader,
               isLargeScreen && styles.topHeaderLarge,
               isLandscape && styles.topHeaderLandscape,
+              isLight && styles.topHeaderLight,
               {
                 paddingLeft: isLandscape ? 14 : PADDING_H,
                 paddingRight: PADDING_H,
@@ -3689,14 +3939,19 @@ function CloudScreen({ navigation, route }: any) {
                     {gamertag}
                   </Text>
                   <Pressable
+                    focusable={true}
                     onPress={() => {
                       setShowPlaytimeModal(true);
                       refreshLiveCloudPlaytime();
                     }}
                     hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                    style={({ pressed }) => [
+                    style={({ pressed, focused }: any) => [
                       styles.profileMetaWrap,
                       isLandscape && styles.profileMetaWrapLandscape,
+                      (isPlaytimeFocused || focused) && [
+                        styles.playtimeFocusedRing,
+                        { borderColor: primary },
+                      ],
                       pressed && { opacity: 0.75 },
                     ]}>
                     <View
@@ -3919,31 +4174,6 @@ function CloudScreen({ navigation, route }: any) {
                     source="chevron-down"
                     size={14}
                     color={isLight ? '#4B5563' : '#8b949e'}
-                  />
-                </Pressable>
-
-                <Pressable
-                  focusable={true}
-                  onPress={() => navigation.navigate('Settings')}
-                  accessibilityLabel={t('Settings')}
-                  accessibilityRole="button"
-                  style={({ pressed, focused }: any) => [
-                    styles.settingsIconButton,
-                    isLandscape && styles.settingsIconButtonLandscape,
-                    isLight && styles.settingsIconButtonLight,
-                    (isSettingsFocused || focused) && [
-                      styles.headerButtonFocused,
-                      { borderColor: isLight ? primary : '#FFFFFF' },
-                    ],
-                    pressed &&
-                    (isLight
-                      ? styles.settingsIconButtonPressedLight
-                      : styles.settingsIconButtonPressed),
-                  ]}>
-                  <Icon
-                    source="cog-outline"
-                    size={19}
-                    color={isLight ? '#111827' : '#FFFFFF'}
                   />
                 </Pressable>
               </View>
@@ -4315,6 +4545,9 @@ function CloudScreen({ navigation, route }: any) {
               data={pagedTitles}
               key={numColumns}
               onScroll={handleGridScroll}
+              onLayout={e => {
+                listViewportHeightRef.current = e.nativeEvent.layout.height;
+              }}
               scrollEventThrottle={48}
               extraData={`${primary}_${isLight}_${isLandscape}_${isGamepadActive}_${shouldHidePlayButton}_${focusedSection === 'grid' ? focusedIndex : ''
                 }_${currentPage}_${loadingMore}`}
@@ -4326,6 +4559,7 @@ function CloudScreen({ navigation, route }: any) {
                 isLargeScreen && styles.gridContentContainerLarge,
                 {
                   paddingHorizontal: PADDING_H,
+                  paddingTop: filterCategory !== 'all' ? 6 : 0,
                   paddingBottom:
                     layout.showBottomNav
                       ? 20
@@ -4361,6 +4595,7 @@ function CloudScreen({ navigation, route }: any) {
               activeKey={activeNavKey}
               onSelect={handleNavSelect}
               accentColor={primary}
+              showNavHints={isGamepadActive || Platform.isTV}
             />
           )}
         </View>
@@ -4492,14 +4727,17 @@ function CloudScreen({ navigation, route }: any) {
                 navigation.navigate('Settings');
               },
             },
-          ].map(action => (
+          ].map((action, idx) => (
             <Pressable
               key={action.key}
               focusable={true}
               onPress={action.onPress}
               style={({ pressed, focused }: any) => [
                 styles.modalOption,
-                focused && styles.modalOptionFocused,
+                (focused || (isGamepadActive && moreFocusedIndex === idx)) && [
+                  styles.modalOptionFocused,
+                  { borderColor: primary },
+                ],
                 pressed && styles.modalOptionPressed,
               ]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -4599,6 +4837,11 @@ const styles = StyleSheet.create({
       Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 4 : 10,
     paddingBottom: 6,
   },
+  topHeaderLight: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(17, 24, 39, 0.09)',
+  },
   headerMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4663,7 +4906,7 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   searchGroupDividerLight: {
-    backgroundColor: 'rgba(0, 0, 0, 0.10)',
+    backgroundColor: 'rgba(17, 24, 39, 0.12)',
   },
   searchGroupIconBtn: {
     width: 28,
@@ -4803,6 +5046,13 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
+  playtimeFocusedRing: {
+    borderWidth: 1.5,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
   playtimeMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4882,8 +5132,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   serverButtonLight: {
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
-    borderColor: 'rgba(0, 0, 0, 0.12)',
+    backgroundColor: '#F1F3F6',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
   },
   serverButtonPressed: {
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
@@ -4966,9 +5216,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   searchBarButtonLight: {
-    backgroundColor: '#FFFFFF',
-    borderColor: 'rgba(0, 0, 0, 0.1)',
-    elevation: 1,
+    backgroundColor: '#F1F3F6',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
   },
   searchBarButtonPressed: {
     backgroundColor: '#1e2535',
@@ -4976,8 +5225,8 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.985 }],
   },
   searchBarButtonPressedLight: {
-    backgroundColor: '#F3F4F6',
-    borderColor: 'rgba(0, 0, 0, 0.18)',
+    backgroundColor: '#E5E7EB',
+    borderColor: 'rgba(17, 24, 39, 0.18)',
     transform: [{ scale: 0.985 }],
   },
   searchBarText: {
@@ -5093,7 +5342,7 @@ const styles = StyleSheet.create({
   },
   iconPillButtonLight: {
     backgroundColor: '#FFFFFF',
-    borderColor: 'rgba(0, 0, 0, 0.1)',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
     elevation: 1,
   },
   iconPillButtonPressed: {
@@ -5117,7 +5366,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   countPillLight: {
-    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+    backgroundColor: '#FFFFFF',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(17, 24, 39, 0.10)',
   },
   countText: {
     color: '#8b949e',

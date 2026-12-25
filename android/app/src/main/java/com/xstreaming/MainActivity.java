@@ -142,6 +142,23 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
   private String lastMenuNavAction = null;
   private long lastMenuNavTime = 0;
   private boolean isMenuNavInInitialRepeat = false;
+  private long lastRightStickScrollTime = 0;
+  private boolean leftTriggerNavPressed = false;
+  private boolean rightTriggerNavPressed = false;
+  private String lastDetectedControllerType = "xbox";
+
+  private static String detectControllerType(InputDevice device) {
+    if (device == null) return "xbox";
+    int vendorId = device.getVendorId();
+    String name = device.getName() != null ? device.getName().toLowerCase() : "";
+    if (vendorId == 0x054c || name.contains("playstation") || name.contains("dualsense") || name.contains("dualshock") || name.contains("sony")) {
+      return "playstation";
+    }
+    if (vendorId == 0x045e || name.contains("xbox") || name.contains("xinput")) {
+      return "xbox";
+    }
+    return "generic";
+  }
 
   private final BroadcastReceiver menuNavReceiver = new BroadcastReceiver() {
     @Override
@@ -362,25 +379,70 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
   private String lastEmitMenuNavAction = null;
 
   private synchronized void emitMenuNavigation(String action) {
+    emitMenuNavigation(action, lastDetectedControllerType);
+  }
+
+  private synchronized void emitMenuNavigation(String action, String controllerType) {
     long now = SystemClock.uptimeMillis();
-    // Debounce identical navigation actions within 180ms to prevent duplicate dispatch
+    boolean isSmoothScroll = "rstick_up".equals(action) || "rstick_down".equals(action);
+    long sameActionDebounce = isSmoothScroll ? 65 : 180;
+    long anyActionDebounce = isSmoothScroll ? 45 : 70;
+    // Debounce identical navigation actions to prevent duplicate dispatch
     // from physical gamepads which emit both MotionEvent (AXIS_HAT_X/Y) and KeyEvent (DPAD)
-    if (action.equals(lastEmitMenuNavAction) && (now - lastEmitMenuNavTime < 180)) {
+    if (action.equals(lastEmitMenuNavAction) && (now - lastEmitMenuNavTime < sameActionDebounce)) {
       return;
     }
-    // Prevent micro-bursts or accidental bounce within 80ms
-    if (now - lastEmitMenuNavTime < 80) {
+    if (now - lastEmitMenuNavTime < anyActionDebounce) {
       return;
     }
     lastEmitMenuNavAction = action;
     lastEmitMenuNavTime = now;
+    if (controllerType != null && !controllerType.isEmpty()) {
+      lastDetectedControllerType = controllerType;
+    }
 
     WritableMap params = Arguments.createMap();
     params.putString("action", action);
+    params.putString("controllerType", lastDetectedControllerType);
     sendEvent("onMenuNavigation", params);
   }
 
   private boolean handleMenuNavigationMotion(MotionEvent event) {
+    String controllerType = detectControllerType(event.getDevice());
+    long now = SystemClock.uptimeMillis();
+
+    // Analog triggers -> LT / RT edge-triggered (with hysteresis to prevent repeat spam)
+    float lTrigger = Math.max(
+        event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
+        event.getAxisValue(MotionEvent.AXIS_BRAKE));
+    float rTrigger = Math.max(
+        event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
+        event.getAxisValue(MotionEvent.AXIS_GAS));
+    if (lTrigger > 0.6f && !leftTriggerNavPressed) {
+      leftTriggerNavPressed = true;
+      emitMenuNavigation("lt", controllerType);
+      return true;
+    } else if (lTrigger < 0.25f) {
+      leftTriggerNavPressed = false;
+    }
+    if (rTrigger > 0.6f && !rightTriggerNavPressed) {
+      rightTriggerNavPressed = true;
+      emitMenuNavigation("rt", controllerType);
+      return true;
+    } else if (rTrigger < 0.25f) {
+      rightTriggerNavPressed = false;
+    }
+
+    // Right Stick -> smooth vertical scroll
+    float rStickY = event.getAxisValue(MotionEvent.AXIS_RZ);
+    if (Math.abs(rStickY) > 0.35f) {
+      if (now - lastRightStickScrollTime >= 75) {
+        lastRightStickScrollTime = now;
+        emitMenuNavigation(rStickY > 0 ? "rstick_down" : "rstick_up", controllerType);
+      }
+      return true;
+    }
+
     float hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X);
     float hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
 
@@ -399,7 +461,6 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
       }
     }
 
-    long now = SystemClock.uptimeMillis();
     if (currentAction == null) {
       // Released back into deadzone threshold (< 0.3f)
       if (Math.abs(hatX) < 0.3f && Math.abs(hatY) < 0.3f &&
@@ -415,7 +476,7 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
       lastMenuNavAction = currentAction;
       lastMenuNavTime = now;
       isMenuNavInInitialRepeat = true;
-      emitMenuNavigation(currentAction);
+      emitMenuNavigation(currentAction, controllerType);
       return true;
     } else {
       long elapsed = now - lastMenuNavTime;
@@ -423,7 +484,7 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
       if (elapsed >= requiredDelay) {
         lastMenuNavTime = now;
         isMenuNavInInitialRepeat = false;
-        emitMenuNavigation(currentAction);
+        emitMenuNavigation(currentAction, controllerType);
         return true;
       }
       return true;
@@ -477,6 +538,22 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
         case KeyEvent.KEYCODE_BUTTON_Y:
           navAction = "y";
           break;
+        case KeyEvent.KEYCODE_BUTTON_L1:
+          navAction = "lb";
+          break;
+        case KeyEvent.KEYCODE_BUTTON_R1:
+          navAction = "rb";
+          break;
+        case KeyEvent.KEYCODE_BUTTON_L2:
+          navAction = "lt";
+          break;
+        case KeyEvent.KEYCODE_BUTTON_R2:
+          navAction = "rt";
+          break;
+        case KeyEvent.KEYCODE_BUTTON_START:
+        case KeyEvent.KEYCODE_MENU:
+          navAction = "menu";
+          break;
       }
 
       if (navAction != null) {
@@ -487,7 +564,7 @@ public class MainActivity extends ReactActivity implements UsbDriverService.UsbD
               return true;
             }
           }
-          emitMenuNavigation(navAction);
+          emitMenuNavigation(navAction, detectControllerType(event.getDevice()));
         }
         return true;
       }

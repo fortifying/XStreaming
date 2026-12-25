@@ -7,9 +7,22 @@ import {
   Platform,
 } from 'react-native';
 import {Icon, useTheme} from 'react-native-paper';
+import {useControllerType} from '../utils/useGamepadNavigation';
 
 export interface GamepadHintItem {
-  button: 'A' | 'B' | 'X' | 'Y' | 'DPAD' | 'L1' | 'R1' | 'MENU';
+  button:
+    | 'A'
+    | 'B'
+    | 'X'
+    | 'Y'
+    | 'DPAD'
+    | 'LB'
+    | 'RB'
+    | 'LT'
+    | 'RT'
+    | 'L1'
+    | 'R1'
+    | 'MENU';
   label: string;
 }
 
@@ -17,6 +30,17 @@ export interface GamepadFooterHintsProps {
   visible?: boolean;
   hints: GamepadHintItem[];
 }
+
+const PS_LABEL_MAP: Record<string, string> = {
+  A: '✕',
+  B: '○',
+  X: '□',
+  Y: '△',
+  LB: 'L1',
+  RB: 'R1',
+  LT: 'L2',
+  RT: 'R2',
+};
 
 const BUTTON_CONFIG: Record<
   string,
@@ -27,14 +51,18 @@ const BUTTON_CONFIG: Record<
     shape?: 'circle' | 'square';
   }
 > = {
-  A: {bg: '#107C10', text: '#FFFFFF', shape: 'circle'},
-  B: {bg: '#E81123', text: '#FFFFFF', shape: 'circle'},
-  X: {bg: '#0078D7', text: '#FFFFFF', shape: 'circle'},
-  Y: {bg: '#FFB900', text: '#111320', shape: 'circle'},
-  DPAD: {bg: 'rgba(255, 255, 255, 0.18)', text: '#FFFFFF', icon: 'arrow-all', shape: 'square'},
-  L1: {bg: 'rgba(255, 255, 255, 0.22)', text: '#FFFFFF', shape: 'square'},
-  R1: {bg: 'rgba(255, 255, 255, 0.22)', text: '#FFFFFF', shape: 'square'},
-  MENU: {bg: 'rgba(255, 255, 255, 0.22)', text: '#FFFFFF', icon: 'menu', shape: 'square'},
+  A: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
+  B: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
+  X: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
+  Y: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
+  DPAD: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', icon: 'arrow-all', shape: 'square'},
+  LB: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
+  RB: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
+  LT: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
+  RT: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
+  L1: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
+  R1: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
+  MENU: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', icon: 'menu', shape: 'square'},
 };
 
 const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
@@ -43,6 +71,7 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
 }) => {
   const theme = useTheme();
   const isLight = theme.dark === false;
+  const controllerType = useControllerType();
   const {width, height} = useWindowDimensions();
   const isLandscape = width > height;
 
@@ -73,17 +102,29 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
             text: '#FFFFFF',
             shape: 'circle',
           };
-          const isDpad = hint.button === 'DPAD';
-          const badgeBg =
-            isLight && isDpad ? 'rgba(0, 0, 0, 0.1)' : cfg.bg;
-          const badgeTextColor =
-            isLight && isDpad ? '#1F2937' : cfg.text;
+          const isFaceButton = cfg.shape === 'circle';
+          const badgeBg = isLight
+            ? isFaceButton
+              ? '#181B22'
+              : 'rgba(0, 0, 0, 0.10)'
+            : cfg.bg;
+          const badgeTextColor = isLight
+            ? isFaceButton
+              ? '#FFFFFF'
+              : '#1F2937'
+            : cfg.text;
+          const displayBtn =
+            controllerType === 'playstation'
+              ? PS_LABEL_MAP[hint.button] || hint.button
+              : hint.button;
+          const isWideBadge = displayBtn.length > 1;
 
           return (
             <View key={`${hint.button}_${index}`} style={styles.hintRow}>
               <View
                 style={[
                   styles.badge,
+                  isWideBadge && styles.badgeWide,
                   cfg.shape === 'circle' ? styles.badgeCircle : styles.badgeSquare,
                   {backgroundColor: badgeBg},
                 ]}>
@@ -99,7 +140,7 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
                       styles.badgeText,
                       {color: badgeTextColor},
                     ]}>
-                    {hint.button}
+                    {displayBtn}
                   </Text>
                 )}
               </View>
@@ -175,10 +216,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   badge: {
-    width: 18,
+    minWidth: 18,
     height: 18,
+    paddingHorizontal: 3,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  badgeWide: {
+    minWidth: 24,
+    paddingHorizontal: 5,
   },
   badgeCircle: {
     borderRadius: 9,
