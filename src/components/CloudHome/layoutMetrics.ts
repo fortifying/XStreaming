@@ -198,7 +198,10 @@ export function computeCloudLayout(
 
   let numColumns: number;
   if (cardVariant === 'landscape') {
-    numColumns = clamp(Math.floor(innerContentWidth / 220), 3, 7);
+    numColumns =
+      mode === 'landscape-compact'
+        ? clamp(Math.floor(innerContentWidth / 145), 4, 6)
+        : clamp(Math.floor(innerContentWidth / 200), 4, 7);
   } else if (isLandscape) {
     numColumns = clamp(Math.floor(innerContentWidth / 128), 4, 8);
   } else {

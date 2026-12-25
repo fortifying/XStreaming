@@ -257,6 +257,22 @@ const XStreamingGameCard: React.FC<Props> = ({
           </View>
         )}
 
+        {/* Subtle dark scrim + full 2-line small title when focused via controller/remote */}
+        {isCardActive && gameTitle.length > 0 && (
+          <View style={styles.focusTitleOverlay} pointerEvents="none">
+            <Text
+              numberOfLines={2}
+              adjustsFontSizeToFit={true}
+              minimumFontScale={0.85}
+              style={[
+                styles.focusTitleText,
+                !shouldHidePlay && styles.focusTitleTextWithPlay,
+              ]}>
+              {gameTitle}
+            </Text>
+          </View>
+        )}
+
         {/* Action button overlay at the bottom - hidden when gamepad connected for clean poster look */}
         {!shouldHidePlay && (
           <View
@@ -311,19 +327,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 0, 0, 0.08)',
   },
   cardFocused: {
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    transform: [{scale: 1.05}],
-    elevation: 8,
-    shadowColor: '#000000',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.6,
-    shadowRadius: 8,
+    borderWidth: 2.5,
+    borderColor: '#39D353',
+    transform: [{scale: 1.04}],
   },
   cardFocusedLight: {
     borderColor: '#107C10',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
   },
   cardPressed: {
     opacity: 0.9,
@@ -357,6 +366,28 @@ const styles = StyleSheet.create({
   },
   fallbackTextLight: {
     color: '#111827',
+  },
+  focusTitleOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(8, 10, 15, 0.78)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 8,
+    paddingTop: 5,
+    paddingBottom: 6,
+  },
+  focusTitleText: {
+    color: '#F5F5F5',
+    fontSize: 10.5,
+    lineHeight: 13,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+  },
+  focusTitleTextWithPlay: {
+    paddingRight: 36,
   },
   actionOverlay: {
     position: 'absolute',

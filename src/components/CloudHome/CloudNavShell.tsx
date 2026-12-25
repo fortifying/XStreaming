@@ -5,7 +5,7 @@ import {useTranslation} from 'react-i18next';
 import XboxLogo from '../XboxLogo';
 import {CLOUD_PALETTE, CloudLayoutMetrics} from './layoutMetrics';
 
-export type CloudNavKey = 'home' | 'gamepass' | 'library' | 'profile' | 'more';
+export type CloudNavKey = 'home' | 'gamepass' | 'library' | 'friends' | 'more';
 
 interface NavItemDef {
   key: CloudNavKey;
@@ -38,11 +38,11 @@ const PRIMARY_NAV_ITEMS: NavItemDef[] = [
     iconActive: 'bookshelf',
   },
   {
-    key: 'profile',
-    labelKey: 'Profile',
-    fallbackLabel: 'Profile',
-    icon: 'account-outline',
-    iconActive: 'account',
+    key: 'friends',
+    labelKey: 'Friends',
+    fallbackLabel: 'Friends',
+    icon: 'account-group-outline',
+    iconActive: 'account-group',
   },
 ];
 
@@ -101,7 +101,7 @@ export const CloudSidebar: React.FC<CloudSidebarProps> = React.memo(
           accessibilityLabel={
             gamertag || t('Profile', {defaultValue: 'Profile'})
           }
-          onPress={onProfilePress || (() => onSelect('profile'))}
+          onPress={onProfilePress || (() => onSelect('friends'))}
           style={({pressed, focused}: any) => [
             styles.avatarSlot,
             layout.sidebarIconOnly && styles.avatarSlotCompact,
@@ -422,9 +422,13 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   bottomNavIconWrap: {
+    minWidth: 52,
+    height: 30,
     paddingHorizontal: 14,
-    paddingVertical: 3,
-    borderRadius: 14,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   bottomNavLabel: {
     fontSize: 10.5,
