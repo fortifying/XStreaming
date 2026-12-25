@@ -27,6 +27,7 @@ import {
 import { useSelector, useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useGamepadNavigation,
   useGamepadActiveState,
@@ -39,6 +40,16 @@ import XboxLogo from '../components/XboxLogo';
 import Empty from '../components/Empty';
 import SessionReportModal from '../components/SessionReportModal';
 import CloudPlaytimeModal from '../components/CloudPlaytimeModal';
+import {
+  CLOUD_PALETTE,
+  computeCloudLayout,
+} from '../components/CloudHome/layoutMetrics';
+import {
+  CloudBottomNav,
+  CloudNavKey,
+  CloudSidebar,
+} from '../components/CloudHome/CloudNavShell';
+import CloudHeroBanner from '../components/CloudHome/CloudHeroBanner';
 import GamepadFooterHints, {
   GamepadHintItem,
 } from '../components/GamepadFooterHints';
@@ -677,6 +688,10 @@ interface CarouselSectionProps {
   isGamepadActive: boolean;
   horizontalCardWidth: number;
   horizontalCardHeight: number;
+  cardVariant?: 'poster' | 'landscape';
+  gap?: number;
+  isTvMode?: boolean;
+  showAccentBar?: boolean;
   isLandscape: boolean;
   isLight: boolean;
   primary: string;
@@ -702,6 +717,10 @@ const CarouselSection = React.memo<CarouselSectionProps>(
     hidePlayButton = false,
     horizontalCardWidth,
     horizontalCardHeight,
+    cardVariant = 'poster',
+    gap = 10,
+    isTvMode = false,
+    showAccentBar = false,
     isLandscape,
     isLight,
     primary,
@@ -713,7 +732,7 @@ const CarouselSection = React.memo<CarouselSectionProps>(
     t,
   }) => {
     if (!data || data.length === 0) return null;
-    const maxItems = Platform.isTV ? 6 : 10;
+    const maxItems = isTvMode ? 10 : 12;
     const hasMoreThanMax = data.length > maxItems;
     const displayData = React.useMemo(
       () => (hasMoreThanMax ? data.slice(0, maxItems) : data),
@@ -726,9 +745,10 @@ const CarouselSection = React.memo<CarouselSectionProps>(
           titleItem={item}
           width={horizontalCardWidth}
           height={horizontalCardHeight}
+          variant={cardVariant}
           onPress={onPress}
           onPlayPress={onPlayPress}
-          style={styles.horizontalCardMargin}
+          style={{ marginRight: gap }}
           hasTVPreferredFocus={false}
           isFocused={
             isGamepadActive && isSectionActive && focusedIndex === index
@@ -739,6 +759,8 @@ const CarouselSection = React.memo<CarouselSectionProps>(
       [
         horizontalCardWidth,
         horizontalCardHeight,
+        cardVariant,
+        gap,
         onPress,
         onPlayPress,
         isGamepadActive,
@@ -750,11 +772,11 @@ const CarouselSection = React.memo<CarouselSectionProps>(
 
     const getItemLayout = React.useCallback(
       (_: any, index: number) => ({
-        length: horizontalCardWidth + 10,
-        offset: (horizontalCardWidth + 10) * index,
+        length: horizontalCardWidth + gap,
+        offset: (horizontalCardWidth + gap) * index,
         index,
       }),
-      [horizontalCardWidth],
+      [horizontalCardWidth, gap],
     );
 
     const keyExtractor = React.useCallback(
@@ -855,15 +877,26 @@ const CarouselSection = React.memo<CarouselSectionProps>(
             isLandscape && styles.sectionHeaderRowLandscape,
           ]}>
           <View style={styles.sectionTitleCol}>
-            <Text
-              style={[
-                styles.sectionTitle,
-                isLandscape && styles.sectionTitleLandscape,
-                isLight && styles.sectionTitleLight,
-              ]}
-              numberOfLines={1}>
-              {title}
-            </Text>
+            <View style={styles.sectionTitleRowInner}>
+              {showAccentBar && (
+                <View
+                  style={[
+                    styles.sectionAccentBar,
+                    { backgroundColor: primary },
+                  ]}
+                />
+              )}
+              <Text
+                style={[
+                  styles.sectionTitle,
+                  isLandscape && styles.sectionTitleLandscape,
+                  isTvMode && styles.sectionTitleTv,
+                  isLight && styles.sectionTitleLight,
+                ]}
+                numberOfLines={1}>
+                {title}
+              </Text>
+            </View>
             {subtitle ? (
               <Text
                 style={[
@@ -934,6 +967,7 @@ function CloudScreen({ navigation, route }: any) {
   const primary = theme.colors.primary;
   const onPrimary = theme.colors.onPrimary || '#FFFFFF';
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const streamingTokens = useSelector((state: any) => state.streamingTokens);
@@ -1078,6 +1112,8 @@ function CloudScreen({ navigation, route }: any) {
   >('all');
   const [showSortModal, setShowSortModal] = React.useState(false);
   const [showFilterModal, setShowFilterModal] = React.useState(false);
+  const [showMoreModal, setShowMoreModal] = React.useState(false);
+  const [heroIndex, setHeroIndex] = React.useState(0);
 
   // USB controller state
   const [showUsbWarnModal, setShowUsbWarnModal] = React.useState(false);
@@ -1118,32 +1154,29 @@ function CloudScreen({ navigation, route }: any) {
   const currentScrollOffsetRef = React.useRef<number>(0);
   const hasFetchedGamesRef = React.useRef(!!initialCache);
 
-  // Orientation and dimension calculations
-  const isLandscape = screenWidth > screenHeight;
-  const isLargeScreen = Platform.isTV || isLandscape;
+  // Orientation and responsive layout engine (portrait, mobile landscape, tablet, desktop, TV)
+  const layout = React.useMemo(
+    () =>
+      computeCloudLayout(
+        screenWidth,
+        screenHeight,
+        Platform.isTV,
+        insets,
+        Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0,
+      ),
+    [screenWidth, screenHeight, insets],
+  );
+  const isLandscape = layout.isLandscape;
+  const isLargeScreen = layout.isTvMode || layout.isLandscape;
 
-  const PADDING_H = isLargeScreen ? 20 : 14;
-  const GAP = 10;
-  const numColumns = React.useMemo(() => {
-    if (isLargeScreen) {
-      return Math.max(4, Math.min(8, Math.floor(screenWidth / 135)));
-    }
-    return 3;
-  }, [isLargeScreen, screenWidth]);
-
-  const cardWidth = React.useMemo(() => {
-    return Math.floor(
-      (screenWidth - PADDING_H * 2 - GAP * (numColumns - 1)) / numColumns,
-    );
-  }, [screenWidth, PADDING_H, GAP, numColumns]);
-
-  const cardHeight = React.useMemo(() => {
-    return Math.round(cardWidth * 1.38);
-  }, [cardWidth]);
-
-  const horizontalCardWidth = isLandscape ? 120 : isLargeScreen ? 140 : 124;
-  const horizontalCardHeight = Math.round(horizontalCardWidth * 1.38);
-  const pageSize = 12;
+  const PADDING_H = layout.paddingH;
+  const GAP = layout.gap;
+  const numColumns = layout.numColumns;
+  const cardWidth = layout.gridCardWidth;
+  const cardHeight = layout.gridCardHeight;
+  const horizontalCardWidth = layout.horizontalCardWidth;
+  const horizontalCardHeight = layout.horizontalCardHeight;
+  const pageSize = layout.isTvMode ? 18 : 12;
 
   // Unique account identifier for caching and isolation
   const userKey = React.useMemo(() => {
@@ -2120,8 +2153,8 @@ function CloudScreen({ navigation, route }: any) {
     leavingSoonList.length,
   ]);
 
-  const visibleCardsCount = isLandscape ? 5 : isLargeScreen ? 3 : 2;
-  const secHeight = isLandscape ? 225 : 255;
+  const visibleCardsCount = layout.visibleCardsCount;
+  const secHeight = layout.sectionHeight;
 
   const handleShowAll = React.useCallback(
     (categoryKey: any) => {
@@ -2744,6 +2777,54 @@ function CloudScreen({ navigation, route }: any) {
   const activeCarouselSection = isCarouselSectionActive ? focusedSection : null;
   const activeCarouselIndex = isCarouselSectionActive ? focusedIndex : -1;
 
+  const handleNavSelect = React.useCallback(
+    (key: CloudNavKey) => {
+      if (key === 'home') {
+        handleBackToHome();
+      } else if (key === 'gamepass') {
+        handleShowAll('play_gamepass');
+      } else if (key === 'library') {
+        handleShowAll('favorites');
+      } else if (key === 'profile') {
+        setShowPlaytimeModal(true);
+        refreshLiveCloudPlaytime();
+      } else if (key === 'more') {
+        setShowMoreModal(true);
+      }
+    },
+    [handleBackToHome, handleShowAll, refreshLiveCloudPlaytime],
+  );
+
+  const activeNavKey: CloudNavKey = showPlaytimeModal
+    ? 'profile'
+    : filterCategory === 'play_gamepass'
+      ? 'gamepass'
+      : filterCategory === 'favorites'
+        ? 'library'
+        : 'home';
+
+  const heroItems = React.useMemo(() => {
+    const merged: any[] = [];
+    const seen = new Set<string>();
+    for (const src of [
+      recentTitles,
+      playWithGamePassTitles,
+      newTitles,
+      titles,
+    ]) {
+      for (const item of src) {
+        const id = String(
+          item?.productId || item?.XCloudTitleId || item?.titleId || '',
+        );
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        merged.push(item);
+        if (merged.length >= 4) return merged;
+      }
+    }
+    return merged;
+  }, [recentTitles, playWithGamePassTitles, newTitles, titles]);
+
   const carouselsHeader = React.useMemo(() => {
     if (filterCategory !== 'all' || keyword.length > 0) {
       return null;
@@ -2751,6 +2832,30 @@ function CloudScreen({ navigation, route }: any) {
 
     return (
       <View style={styles.carouselsContainer}>
+        {layout.showHero && heroItems.length > 0 && (
+          <View
+            style={{
+              marginHorizontal: -PADDING_H,
+              marginTop: -6,
+              marginBottom: layout.isTvMode ? 20 : layout.isCompactHeight ? 10 : 14,
+            }}>
+            <CloudHeroBanner
+              items={heroItems}
+              activeIndex={heroIndex}
+              onSelectIndex={setHeroIndex}
+              height={layout.heroHeight}
+              paddingH={PADDING_H}
+              isTvMode={layout.isTvMode}
+              compact={layout.isCompactHeight}
+              isGamepadActive={isGamepadActive}
+              accentColor={primary}
+              isStarred={isItemStarred}
+              onPlay={handleDirectPlay}
+              onOpenDetail={handleViewDetail}
+              onToggleStar={handleToggleStar}
+            />
+          </View>
+        )}
         <CarouselSection
           title={t('Jump back in')}
           data={recentTitles}
@@ -2762,6 +2867,10 @@ function CloudScreen({ navigation, route }: any) {
           hidePlayButton={shouldHidePlayButton}
           horizontalCardWidth={horizontalCardWidth}
           horizontalCardHeight={horizontalCardHeight}
+          cardVariant={layout.cardVariant}
+          gap={GAP}
+          isTvMode={layout.isTvMode}
+          showAccentBar={layout.showHero}
           isLandscape={isLandscape}
           isLight={isLight}
           primary={primary}
@@ -2784,6 +2893,10 @@ function CloudScreen({ navigation, route }: any) {
             hidePlayButton={shouldHidePlayButton}
             horizontalCardWidth={horizontalCardWidth}
             horizontalCardHeight={horizontalCardHeight}
+            cardVariant={layout.cardVariant}
+            gap={GAP}
+            isTvMode={layout.isTvMode}
+            showAccentBar={layout.showHero}
             isLandscape={isLandscape}
             isLight={isLight}
             primary={primary}
@@ -2808,6 +2921,10 @@ function CloudScreen({ navigation, route }: any) {
             hidePlayButton={shouldHidePlayButton}
             horizontalCardWidth={horizontalCardWidth}
             horizontalCardHeight={horizontalCardHeight}
+            cardVariant={layout.cardVariant}
+            gap={GAP}
+            isTvMode={layout.isTvMode}
+            showAccentBar={layout.showHero}
             isLandscape={isLandscape}
             isLight={isLight}
             primary={primary}
@@ -2830,6 +2947,10 @@ function CloudScreen({ navigation, route }: any) {
           hidePlayButton={shouldHidePlayButton}
           horizontalCardWidth={horizontalCardWidth}
           horizontalCardHeight={horizontalCardHeight}
+          cardVariant={layout.cardVariant}
+          gap={GAP}
+          isTvMode={layout.isTvMode}
+          showAccentBar={layout.showHero}
           isLandscape={isLandscape}
           isLight={isLight}
           primary={primary}
@@ -2851,6 +2972,10 @@ function CloudScreen({ navigation, route }: any) {
           hidePlayButton={shouldHidePlayButton}
           horizontalCardWidth={horizontalCardWidth}
           horizontalCardHeight={horizontalCardHeight}
+          cardVariant={layout.cardVariant}
+          gap={GAP}
+          isTvMode={layout.isTvMode}
+          showAccentBar={layout.showHero}
           isLandscape={isLandscape}
           isLight={isLight}
           primary={primary}
@@ -2873,6 +2998,10 @@ function CloudScreen({ navigation, route }: any) {
             hidePlayButton={shouldHidePlayButton}
             horizontalCardWidth={horizontalCardWidth}
             horizontalCardHeight={horizontalCardHeight}
+            cardVariant={layout.cardVariant}
+            gap={GAP}
+            isTvMode={layout.isTvMode}
+            showAccentBar={layout.showHero}
             isLandscape={isLandscape}
             isLight={isLight}
             primary={primary}
@@ -2895,6 +3024,10 @@ function CloudScreen({ navigation, route }: any) {
           hidePlayButton={shouldHidePlayButton}
           horizontalCardWidth={horizontalCardWidth}
           horizontalCardHeight={horizontalCardHeight}
+          cardVariant={layout.cardVariant}
+          gap={GAP}
+          isTvMode={layout.isTvMode}
+          showAccentBar={layout.showHero}
           isLandscape={isLandscape}
           isLight={isLight}
           primary={primary}
@@ -2916,6 +3049,10 @@ function CloudScreen({ navigation, route }: any) {
           hidePlayButton={shouldHidePlayButton}
           horizontalCardWidth={horizontalCardWidth}
           horizontalCardHeight={horizontalCardHeight}
+          cardVariant={layout.cardVariant}
+          gap={GAP}
+          isTvMode={layout.isTvMode}
+          showAccentBar={layout.showHero}
           isLandscape={isLandscape}
           isLight={isLight}
           primary={primary}
@@ -2952,6 +3089,16 @@ function CloudScreen({ navigation, route }: any) {
     leavingSoonList,
     horizontalCardWidth,
     horizontalCardHeight,
+    layout.cardVariant,
+    layout.showHero,
+    layout.heroHeight,
+    layout.isCompactHeight,
+    layout.isTvMode,
+    GAP,
+    PADDING_H,
+    heroItems,
+    heroIndex,
+    starTitles,
     primary,
     isLight,
     isLandscape,
@@ -2980,6 +3127,7 @@ function CloudScreen({ navigation, route }: any) {
         titleItem={item}
         width={cardWidth}
         height={cardHeight}
+        variant={layout.cardVariant}
         onPress={handleViewDetail}
         onPlayPress={handleDirectPlay}
         hasTVPreferredFocus={false}
@@ -2990,6 +3138,7 @@ function CloudScreen({ navigation, route }: any) {
     [
       cardWidth,
       cardHeight,
+      layout.cardVariant,
       handleViewDetail,
       handleDirectPlay,
       focusedGridIndex,
@@ -3216,32 +3365,60 @@ function CloudScreen({ navigation, route }: any) {
 
   return (
     <View
-      style={styles.rootContainer}
+      style={[
+        styles.rootContainer,
+        { backgroundColor: isLight ? '#FCFBFF' : CLOUD_PALETTE.bg },
+      ]}
       onTouchStart={() => {
         if (!Platform.isTV) setIsGamepadActive(false);
       }}>
       <StatusBar
         barStyle={isLight ? 'dark-content' : 'light-content'}
-        backgroundColor={isLight ? '#FCFBFF' : '#111320'}
+        backgroundColor={isLight ? '#FCFBFF' : CLOUD_PALETTE.bg}
         translucent={true}
       />
       <Spinner loading={loading} text={t('Loading...')} />
 
       {!isLimited && (
-        <View style={styles.mainContainer}>
+        <View style={layout.showSidebar ? styles.shellRow : styles.shellCol}>
+          {layout.showSidebar && (
+            <CloudSidebar
+              layout={layout}
+              activeKey={activeNavKey}
+              onSelect={handleNavSelect}
+              accentColor={primary}
+            />
+          )}
+          <View
+            style={[
+              styles.mainContainer,
+              layout.showSidebar && { paddingRight: layout.safeRight },
+            ]}>
           {/* Header row with Gamerpic, Server Region shortcut and Settings */}
           <View
             style={[
               styles.topHeader,
               isLargeScreen && styles.topHeaderLarge,
               isLandscape && styles.topHeaderLandscape,
+              {
+                paddingLeft: isLandscape ? 8 : PADDING_H,
+                paddingRight: PADDING_H,
+                paddingTop: isLandscape
+                  ? Math.max(layout.safeTop, 4)
+                  : Math.max(layout.safeTop + 6, 14),
+                paddingBottom: isLandscape ? 4 : 10,
+              },
             ]}>
             <View
               style={[
                 styles.headerMainRow,
                 isLandscape && styles.headerMainRowLandscape,
               ]}>
-              <View style={styles.profileRow}>
+              <View
+                style={[
+                  styles.profileRow,
+                  isLandscape && styles.profileRowLandscape,
+                ]}>
                 {gamerpic ? (
                   <Image
                     source={{ uri: gamerpic }}
@@ -3263,7 +3440,11 @@ function CloudScreen({ navigation, route }: any) {
                     }
                   />
                 )}
-                <View style={styles.profileInfo}>
+                <View
+                  style={[
+                    styles.profileInfo,
+                    isLandscape && styles.profileInfoLandscape,
+                  ]}>
                   <Text
                     style={[
                       styles.gamertagText,
@@ -3358,6 +3539,121 @@ function CloudScreen({ navigation, route }: any) {
                 </View>
               </View>
 
+              {isLandscape && (
+                <View style={styles.inlineLandscapeSearch}>
+                  <View
+                    style={[
+                      styles.searchBarButton,
+                      styles.searchBarButtonLandscape,
+                      styles.searchBarButtonInline,
+                      styles.searchGroupContainer,
+                      isLight && styles.searchBarButtonLight,
+                      isSearchFocused && [
+                        styles.searchBarButtonFocused,
+                        { borderColor: isLight ? primary : '#FFFFFF' },
+                      ],
+                    ]}>
+                    <Pressable
+                      focusable={true}
+                      onPress={handleOpenSearch}
+                      style={({ pressed, focused }: any) => [
+                        styles.searchGroupInputTap,
+                        focused && styles.searchGroupInputFocused,
+                        pressed && { opacity: 0.78 },
+                      ]}>
+                      <Icon
+                        source="magnify"
+                        size={16}
+                        color={keyword ? primary : isLight ? '#6B7280' : '#8b949e'}
+                      />
+                      <Text
+                        style={[
+                          styles.searchBarText,
+                          styles.searchBarTextLandscape,
+                          isLight && styles.searchBarTextLight,
+                          keyword.length > 0 &&
+                          (isLight
+                            ? styles.searchBarTextActiveLight
+                            : styles.searchBarTextActive),
+                        ]}
+                        numberOfLines={1}>
+                        {keyword || t('Find games')}
+                      </Text>
+                    </Pressable>
+
+                    {filterCategory === 'all' && (
+                      <View style={styles.searchGroupActions}>
+                        <View
+                          style={[
+                            styles.searchGroupDivider,
+                            isLight && styles.searchGroupDividerLight,
+                          ]}
+                        />
+                        <Pressable
+                          focusable={true}
+                          onPress={() => setShowSortModal(true)}
+                          accessibilityLabel={sortLabel}
+                          accessibilityRole="button"
+                          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                          style={({ pressed, focused }: any) => [
+                            styles.searchGroupIconBtn,
+                            sortBy !== 'relevance' && {
+                              backgroundColor: primary + '22',
+                            },
+                            (isSortFocused || focused) && [
+                              styles.searchGroupIconBtnFocused,
+                              { borderColor: isLight ? primary : '#39D353' },
+                            ],
+                            pressed && { opacity: 0.7 },
+                          ]}>
+                          <Icon
+                            source="sort-variant"
+                            size={16}
+                            color={
+                              sortBy !== 'relevance'
+                                ? primary
+                                : isLight
+                                  ? '#374151'
+                                  : '#D1D5DB'
+                            }
+                          />
+                        </Pressable>
+
+                        <Pressable
+                          focusable={true}
+                          onPress={() => setShowFilterModal(true)}
+                          accessibilityLabel={filterLabel}
+                          accessibilityRole="button"
+                          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                          style={({ pressed, focused }: any) => [
+                            styles.searchGroupIconBtn,
+                            filterCategory !== 'all' && {
+                              backgroundColor: primary + '22',
+                            },
+                            (isFilterFocused || focused) && [
+                              styles.searchGroupIconBtnFocused,
+                              { borderColor: isLight ? primary : '#39D353' },
+                            ],
+                            pressed && { opacity: 0.7 },
+                          ]}>
+                          <Icon
+                            source="filter-variant"
+                            size={16}
+                            color={
+                              filterCategory !== 'all'
+                                ? primary
+                                : isLight
+                                  ? '#374151'
+                                  : '#D1D5DB'
+                            }
+                          />
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+
               <View style={styles.headerRightActions}>
                 <Pressable
                   focusable={true}
@@ -3419,11 +3715,11 @@ function CloudScreen({ navigation, route }: any) {
               </View>
             </View>
 
-            {/* Search Bar Row - in landscape integrates sort/filter/count */}
+            {/* Search Bar Row - portrait only (landscape merges inline into headerMainRow) */}
+            {!isLandscape && (
             <View
               style={[
                 styles.searchRow,
-                isLandscape && styles.searchRowLandscape,
               ]}>
               <Pressable
                 focusable={true}
@@ -3568,6 +3864,7 @@ function CloudScreen({ navigation, route }: any) {
                 </View>
               )}
             </View>
+            )}
           </View>
 
           {/* Filter row or Category Navigation Bar */}
@@ -3789,11 +4086,19 @@ function CloudScreen({ navigation, route }: any) {
                 }_${currentPage}_${loadingMore}`}
               numColumns={numColumns}
               keyExtractor={itemKeyExtractor}
-              columnWrapperStyle={styles.columnWrapper}
+              columnWrapperStyle={[styles.columnWrapper, { gap: GAP }]}
               contentContainerStyle={[
                 styles.gridContentContainer,
                 isLargeScreen && styles.gridContentContainerLarge,
-                (isGamepadActive || Platform.isTV) && { paddingBottom: 64 },
+                {
+                  paddingHorizontal: PADDING_H,
+                  paddingBottom:
+                    layout.showBottomNav
+                      ? 20
+                      : isGamepadActive || Platform.isTV
+                        ? 68
+                        : Math.max(layout.safeBottom, 24),
+                },
               ]}
               ListHeaderComponent={carouselsHeader}
               renderItem={renderGridItem}
@@ -3813,6 +4118,15 @@ function CloudScreen({ navigation, route }: any) {
                 } catch (e) { }
               }}
               ListFooterComponent={renderListFooter}
+            />
+          )}
+          </View>
+          {layout.showBottomNav && (
+            <CloudBottomNav
+              layout={layout}
+              activeKey={activeNavKey}
+              onSelect={handleNavSelect}
+              accentColor={primary}
             />
           )}
         </View>
@@ -3884,6 +4198,100 @@ function CloudScreen({ navigation, route }: any) {
         onDismiss={() => setShowTutorial(false)}
       />
 
+      <Portal>
+        <Modal
+          visible={showMoreModal}
+          onDismiss={() => setShowMoreModal(false)}
+          contentContainerStyle={[
+            styles.modalCard,
+            isLight && styles.modalCardLight,
+            {
+              width: Math.min(screenWidth - 40, 360),
+              alignSelf: 'center',
+              paddingVertical: 10,
+              paddingHorizontal: 8,
+            },
+          ]}>
+          {[
+            {
+              key: 'search',
+              icon: 'magnify',
+              label: t('Search', { defaultValue: 'Search' }),
+              onPress: () => {
+                setShowMoreModal(false);
+                handleOpenSearch();
+              },
+            },
+            {
+              key: 'friends',
+              icon: 'account-group-outline',
+              label: t('Friends', { defaultValue: 'Friends' }),
+              onPress: () => {
+                setShowMoreModal(false);
+                navigation.navigate('Friends');
+              },
+            },
+            {
+              key: 'achievements',
+              icon: 'trophy-outline',
+              label: t('Achivements', { defaultValue: 'Achievements' }),
+              onPress: () => {
+                setShowMoreModal(false);
+                navigation.navigate('Achivements');
+              },
+            },
+            {
+              key: 'history',
+              icon: 'history',
+              label: t('HistoryTitle', { defaultValue: 'History' }),
+              onPress: () => {
+                setShowMoreModal(false);
+                navigation.navigate('History');
+              },
+            },
+            {
+              key: 'settings',
+              icon: 'cog-outline',
+              label: t('Settings', { defaultValue: 'Settings' }),
+              onPress: () => {
+                setShowMoreModal(false);
+                navigation.navigate('Settings');
+              },
+            },
+          ].map(action => (
+            <Pressable
+              key={action.key}
+              focusable={true}
+              onPress={action.onPress}
+              style={({ pressed, focused }: any) => [
+                styles.modalOption,
+                focused && styles.modalOptionFocused,
+                pressed && styles.modalOptionPressed,
+              ]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Icon
+                  source={action.icon}
+                  size={20}
+                  color={isLight ? '#374151' : CLOUD_PALETTE.textPrimary}
+                />
+                <Text
+                  style={[
+                    styles.modalOptionText,
+                    isLight && styles.modalOptionTextLight,
+                  ]}>
+                  {action.label}
+                </Text>
+              </View>
+              <Icon
+                source="chevron-right"
+                size={18}
+                color={isLight ? '#9CA3AF' : CLOUD_PALETTE.textSecondary}
+              />
+            </Pressable>
+          ))}
+        </Modal>
+      </Portal>
+
       <CloudPlaytimeModal
         visible={showPlaytimeModal}
         displayTier={normalizeCloudTier(displayTier)}
@@ -3912,10 +4320,21 @@ function CloudScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: CLOUD_PALETTE.bg,
+  },
+  shellRow: {
+    flex: 1,
+    flexDirection: 'row',
+    minWidth: 0,
+  },
+  shellCol: {
+    flex: 1,
+    flexDirection: 'column',
+    minWidth: 0,
   },
   mainContainer: {
     flex: 1,
+    minWidth: 0,
   },
   limitedContainer: {
     flex: 1,
@@ -3959,6 +4378,73 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     marginRight: 10,
+    minWidth: 0,
+  },
+  profileRowLandscape: {
+    flex: 0,
+    flexShrink: 1,
+    maxWidth: 260,
+    marginRight: 10,
+  },
+  inlineLandscapeSearch: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginRight: 10,
+  },
+  searchBarButtonInline: {
+    height: 34,
+    borderRadius: 17,
+    paddingHorizontal: 0,
+    paddingLeft: 12,
+    paddingRight: 4,
+    maxWidth: 380,
+  },
+  searchGroupContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchGroupInputTap: {
+    flex: 1,
+    minWidth: 0,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 6,
+  },
+  searchGroupInputFocused: {
+    opacity: 1,
+  },
+  searchGroupActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  searchGroupDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    marginRight: 4,
+  },
+  searchGroupDividerLight: {
+    backgroundColor: 'rgba(0, 0, 0, 0.10)',
+  },
+  searchGroupIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  searchGroupIconBtnFocused: {
+    borderWidth: 1.5,
+  },
+  profileInfoLandscape: {
+    marginLeft: 8,
   },
   gamerpicImage: {
     width: 38,
@@ -4430,6 +4916,20 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     marginRight: 8,
+    minWidth: 0,
+  },
+  sectionTitleRowInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionAccentBar: {
+    width: 3.5,
+    height: 18,
+    borderRadius: 2,
+  },
+  sectionTitleTv: {
+    fontSize: 19,
   },
   sectionSubtitle: {
     fontSize: 12,

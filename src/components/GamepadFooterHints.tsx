@@ -64,6 +64,7 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
       <View
         style={[
           styles.verticalCard,
+          isLandscape && styles.horizontalCard,
           isLight ? styles.verticalCardLight : styles.verticalCardDark,
         ]}>
         {hints.map((hint, index) => {
@@ -130,8 +131,8 @@ const styles = StyleSheet.create({
     right: 14,
   },
   overlayLandscape: {
-    bottom: 14,
-    right: 18,
+    bottom: 8,
+    right: 14,
   },
   overlayTV: {
     bottom: 24,
@@ -150,6 +151,14 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 10,
+  },
+  horizontalCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 18,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    gap: 12,
   },
   verticalCardDark: {
     backgroundColor: 'rgba(17, 19, 32, 0.90)',
