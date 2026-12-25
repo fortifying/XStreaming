@@ -246,7 +246,7 @@ const XStreamingGameCard: React.FC<Props> = ({
           <View style={[styles.fallbackContainer, isLight && styles.fallbackContainerLight]}>
             <Icon
               source="gamepad-variant"
-              size={36}
+              size={28}
               color={isLight ? 'rgba(0, 0, 0, 0.35)' : 'rgba(255, 255, 255, 0.35)'}
             />
             <Text

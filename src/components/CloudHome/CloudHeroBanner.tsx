@@ -12,7 +12,10 @@ import {
 import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {Icon, useTheme} from 'react-native-paper';
 import {useTranslation} from 'react-i18next';
-import {normalizeImageUrl} from '../TitleDetail/titleDetailMedia';
+import {
+  fetchStoreMedia,
+  normalizeImageUrl,
+} from '../TitleDetail/titleDetailMedia';
 import {CLOUD_PALETTE} from './layoutMetrics';
 
 interface CloudHeroBannerProps {
@@ -33,29 +36,78 @@ interface CloudHeroBannerProps {
   onToggleStar: (item: any) => void;
 }
 
+const isLandscapeMeta = (obj: any): boolean => {
+  const w = Number(obj?.Width || obj?.width || 0);
+  const h = Number(obj?.Height || obj?.height || 0);
+  if (w > 0 && h > 0) {
+    return w / h >= 1.3;
+  }
+  return true;
+};
+
+const pickImageFromList = (
+  images: any[],
+  purposes: string[],
+  requireLandscape: boolean,
+): string | null => {
+  for (const purpose of purposes) {
+    const match = images.find(
+      (img: any) =>
+        img?.ImagePurpose === purpose &&
+        img?.URL &&
+        (!requireLandscape || isLandscapeMeta(img)),
+    );
+    if (match?.URL) {
+      const normalized = normalizeImageUrl(match.URL);
+      if (normalized) {
+        return normalized;
+      }
+    }
+  }
+  return null;
+};
+
 const resolveHeroArtwork = (item: any): string | null => {
   if (!item) {
     return null;
   }
-  const candidates = [
+  const images = Array.isArray(item.Images) ? item.Images : [];
+
+  // 1. Prefer clean wide landscape artwork (Image_Hero / SuperHeroArt / TitledHeroArt)
+  const landscapeCandidates = [
+    item.Image_Hero?.URL && isLandscapeMeta(item.Image_Hero)
+      ? item.Image_Hero.URL
+      : null,
+    item.image_urls?.hero,
+    pickImageFromList(images, ['SuperHeroArt'], true),
+    item.Image_TitledHeroArt?.URL && isLandscapeMeta(item.Image_TitledHeroArt)
+      ? item.Image_TitledHeroArt.URL
+      : null,
+    pickImageFromList(
+      images,
+      ['TitledHeroArt', 'BrandedKeyArt', 'Screenshot'],
+      true,
+    ),
+  ];
+  for (const raw of landscapeCandidates) {
+    const normalized = normalizeImageUrl(raw);
+    if (normalized) {
+      return normalized;
+    }
+  }
+
+  // 2. Fallback to any remaining hero/tile/poster art
+  const fallbackCandidates = [
     item.Image_Hero?.URL,
     item.Image_TitledHeroArt?.URL,
-    item.image_urls?.hero,
+    pickImageFromList(images, ['SuperHeroArt', 'BrandedKeyArt'], false),
     item.Image_FeaturePromotionalSquareArt?.URL,
-    item.Image_Poster?.URL,
     item.Image_Tile?.URL,
-    item.image_urls?.poster,
     item.image_urls?.box_art,
-    Array.isArray(item.Images)
-      ? item.Images.find((img: any) => img?.ImagePurpose === 'BrandedKeyArt')
-          ?.URL
-      : null,
-    Array.isArray(item.Images)
-      ? item.Images.find((img: any) => img?.ImagePurpose === 'SuperHeroArt')
-          ?.URL
-      : null,
+    item.Image_Poster?.URL,
+    item.image_urls?.poster,
   ];
-  for (const raw of candidates) {
+  for (const raw of fallbackCandidates) {
     const normalized = normalizeImageUrl(raw);
     if (normalized) {
       return normalized;
@@ -66,6 +118,116 @@ const resolveHeroArtwork = (item: any): string | null => {
 
 const getHeroItemId = (item: any): string =>
   String(item?.productId || item?.XCloudTitleId || item?.titleId || '');
+
+const FadeInHeroImage: React.FC<{
+  uri: string;
+  reduceMotion: boolean;
+  onComplete: (uri: string) => void;
+  onError: (uri: string) => void;
+}> = React.memo(({uri, reduceMotion, onComplete, onError}) => {
+  const opacity = React.useRef(new Animated.Value(0)).current;
+  const startedRef = React.useRef(false);
+  const unmountedRef = React.useRef(false);
+  const animRef = React.useRef<Animated.CompositeAnimation | null>(null);
+
+  React.useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      animRef.current?.stop();
+    };
+  }, []);
+
+  const handleLoad = React.useCallback(() => {
+    if (startedRef.current || unmountedRef.current) {
+      return;
+    }
+    startedRef.current = true;
+    if (reduceMotion) {
+      opacity.setValue(1);
+      onComplete(uri);
+      return;
+    }
+    const anim = Animated.timing(opacity, {
+      toValue: 1,
+      duration: 360,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animRef.current = anim;
+    anim.start(({finished}) => {
+      if (finished && !unmountedRef.current) {
+        onComplete(uri);
+      }
+    });
+  }, [uri, reduceMotion, opacity, onComplete]);
+
+  const handleError = React.useCallback(() => {
+    animRef.current?.stop();
+    onError(uri);
+  }, [uri, onError]);
+
+  return (
+    <Animated.Image
+      source={{uri, cache: 'force-cache'}}
+      style={[styles.heroImage, {opacity}]}
+      resizeMode="cover"
+      resizeMethod="resize"
+      fadeDuration={0}
+      onLoad={handleLoad}
+      onError={handleError}
+    />
+  );
+});
+
+const getStoreProductId = (item: any): string =>
+  String(item?.productId || item?.ProductId || item?.StoreId || '').trim();
+
+const sessionHeroScreenshotMap = new Map<string, string>();
+
+const extractLocalScreenshots = (item: any): string[] => {
+  if (!item) {
+    return [];
+  }
+  const imagesArr = Array.isArray(item.Images) ? item.Images : [];
+  const rawScreens: any[] = [
+    ...(Array.isArray(item.Screenshots) ? item.Screenshots : []),
+    ...(Array.isArray(item.screenshots) ? item.screenshots : []),
+    ...(Array.isArray(item.details?.screenshots)
+      ? item.details.screenshots
+      : []),
+    ...imagesArr.filter((img: any) => img?.ImagePurpose === 'Screenshot'),
+  ];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const entry of rawScreens) {
+    const url = normalizeImageUrl(
+      typeof entry === 'string'
+        ? entry
+        : entry?.URL || entry?.url || entry?.Uri,
+    );
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      result.push(url);
+    }
+  }
+  return result;
+};
+
+const pickSessionScreenshot = (gameId: string, urls: string[]): string | null => {
+  if (!urls.length) {
+    return null;
+  }
+  const cached = sessionHeroScreenshotMap.get(gameId);
+  if (cached && urls.includes(cached)) {
+    return cached;
+  }
+  const picked = urls[Math.floor(Math.random() * urls.length)];
+  if (gameId && picked) {
+    sessionHeroScreenshotMap.set(gameId, picked);
+  }
+  return picked;
+};
 
 const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   items,
@@ -101,13 +263,82 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
     return heroItems.findIndex(item => getHeroItemId(item) === previewId);
   }, [previewItem, heroItems, safeIndex]);
 
-  const artUrl = resolveHeroArtwork(activeItem);
-  const [prevArtUrl, setPrevArtUrl] = React.useState<string | null>(null);
-  const currentArtRef = React.useRef<string | null>(artUrl);
+  const fallbackArtUrl = React.useMemo(
+    () => resolveHeroArtwork(activeItem),
+    [activeItem],
+  );
+  const localScreenshotUrl = React.useMemo(() => {
+    if (!activeItemId) {
+      return null;
+    }
+    const cached = sessionHeroScreenshotMap.get(activeItemId);
+    if (cached) {
+      return cached;
+    }
+    const localUrls = extractLocalScreenshots(activeItem);
+    return pickSessionScreenshot(activeItemId, localUrls);
+  }, [activeItemId, activeItem]);
+
+  const [fetchedScreenshot, setFetchedScreenshot] = React.useState<{
+    itemId: string;
+    url: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!activeItemId || localScreenshotUrl) {
+      return;
+    }
+    const productId = getStoreProductId(activeItem);
+    if (!productId) {
+      return;
+    }
+    let cancelled = false;
+    fetchStoreMedia(productId)
+      .then(media => {
+        if (cancelled || !media?.screenshots?.length) {
+          return;
+        }
+        const picked = pickSessionScreenshot(activeItemId, media.screenshots);
+        if (picked && !cancelled) {
+          setFetchedScreenshot({itemId: activeItemId, url: picked});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeItemId, activeItem, localScreenshotUrl]);
+
+  const artUrl =
+    localScreenshotUrl ||
+    (fetchedScreenshot?.itemId === activeItemId
+      ? fetchedScreenshot.url
+      : null) ||
+    fallbackArtUrl;
+
+  const [displayedArtUrl, setDisplayedArtUrl] = React.useState<string | null>(
+    artUrl,
+  );
+  const [failedArtUrls, setFailedArtUrls] = React.useState<Record<string, boolean>>(
+    {},
+  );
+  const latestArtUrlRef = React.useRef<string | null>(artUrl);
+  latestArtUrlRef.current = artUrl;
   const lastItemIdRef = React.useRef<string>(activeItemId);
   const reduceMotionRef = React.useRef(false);
-  const artOpacity = React.useRef(new Animated.Value(1)).current;
   const contentAnim = React.useRef(new Animated.Value(1)).current;
+
+  const handleIncomingComplete = React.useCallback((uri: string) => {
+    if (uri !== latestArtUrlRef.current) {
+      return;
+    }
+    setDisplayedArtUrl(uri);
+  }, []);
+
+  const handleIncomingError = React.useCallback((uri: string) => {
+    setFailedArtUrls(prev => (prev[uri] ? prev : {...prev, [uri]: true}));
+    setFetchedScreenshot(prev => (prev?.url === uri ? null : prev));
+  }, []);
 
   React.useEffect(() => {
     let mounted = true;
@@ -124,46 +355,45 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   }, []);
 
   React.useEffect(() => {
-    if (!activeItemId || activeItemId === lastItemIdRef.current) {
+    if (!artUrl) {
+      setDisplayedArtUrl(null);
       return;
     }
-    const outgoingArt = currentArtRef.current;
+    if (!displayedArtUrl) {
+      setDisplayedArtUrl(artUrl);
+    }
+  }, [artUrl, displayedArtUrl]);
+
+  const incomingArtUrl =
+    artUrl &&
+    displayedArtUrl &&
+    artUrl !== displayedArtUrl &&
+    !failedArtUrls[artUrl]
+      ? artUrl
+      : null;
+
+  React.useEffect(() => {
+    const itemChanged = Boolean(
+      activeItemId && activeItemId !== lastItemIdRef.current,
+    );
+    if (!itemChanged) {
+      return;
+    }
     lastItemIdRef.current = activeItemId;
-    currentArtRef.current = artUrl;
 
     if (reduceMotionRef.current) {
-      setPrevArtUrl(null);
-      artOpacity.setValue(1);
       contentAnim.setValue(1);
       return;
-    }
-
-    if (artUrl && artUrl !== outgoingArt) {
-      setPrevArtUrl(outgoingArt);
-      artOpacity.setValue(0);
-      Animated.timing(artOpacity, {
-        toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }).start(({finished}) => {
-        if (finished) {
-          setPrevArtUrl(null);
-        }
-      });
-    } else {
-      setPrevArtUrl(null);
-      artOpacity.setValue(1);
     }
 
     contentAnim.setValue(0);
     Animated.timing(contentAnim, {
       toValue: 1,
-      duration: 180,
-      easing: Easing.out(Easing.quad),
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [activeItemId, artUrl, artOpacity, contentAnim]);
+  }, [activeItemId, contentAnim]);
 
   if (!activeItem) {
     return null;
@@ -199,26 +429,26 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           backgroundColor: baseBg,
         },
       ]}>
-      {prevArtUrl ? (
+      {displayedArtUrl ? (
         <Image
-          source={{uri: prevArtUrl, cache: 'force-cache'}}
+          source={{uri: displayedArtUrl, cache: 'force-cache'}}
           style={styles.heroImage}
           resizeMode="cover"
           resizeMethod="resize"
           fadeDuration={0}
         />
       ) : null}
-      {artUrl ? (
-        <Animated.Image
-          source={{uri: artUrl, cache: 'force-cache'}}
-          style={[styles.heroImage, {opacity: artOpacity}]}
-          resizeMode="cover"
-          resizeMethod="resize"
-          fadeDuration={0}
+      {incomingArtUrl && incomingArtUrl !== displayedArtUrl ? (
+        <FadeInHeroImage
+          key={incomingArtUrl}
+          uri={incomingArtUrl}
+          reduceMotion={reduceMotionRef.current}
+          onComplete={handleIncomingComplete}
+          onError={handleIncomingError}
         />
       ) : null}
 
-      {/* Multi-stop gradients: keep right artwork vibrant while fading cleanly into bg */}
+      {/* Full-width cinematic gradients: keep center & right artwork vibrant while fading cleanly behind text */}
       <Svg
         width="100%"
         height="100%"
@@ -227,15 +457,15 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         <Defs>
           <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
-            <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.78'} />
-            <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.26'} />
+            <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.76'} />
+            <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.24'} />
             <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
-            <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.32'} />
+            <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.28'} />
           </LinearGradient>
           <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.92'} />
-            <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.18'} />
-            <Stop offset="0.62" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
+            <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.88'} />
+            <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.16'} />
+            <Stop offset="0.64" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
             <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
           </LinearGradient>
         </Defs>
@@ -348,7 +578,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
                 styles.playCta,
                 compact && styles.playCtaCompact,
                 isTvMode && styles.playCtaTv,
-                {backgroundColor: accentColor, shadowColor: accentColor},
+                {backgroundColor: accentColor},
                 isLight && styles.playCtaLight,
                 (focused || (isGamepadActive && focusedAction === 'play')) && [
                   styles.ctaFocused,
@@ -465,13 +695,14 @@ const styles = StyleSheet.create({
   title: {
     color: CLOUD_PALETTE.textPrimary,
     fontSize: 32,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.4,
     lineHeight: 38,
   },
   titleCompact: {
     fontSize: 21,
     lineHeight: 25,
+    letterSpacing: 0,
   },
   titleTv: {
     fontSize: 40,
@@ -570,11 +801,11 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.18)',
-    elevation: 4,
+    elevation: 0,
     shadowColor: '#000000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.22,
-    shadowRadius: 6,
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
   },
   playCtaLight: {
     borderColor: 'transparent',
@@ -596,8 +827,8 @@ const styles = StyleSheet.create({
   playCtaText: {
     color: '#FFFFFF',
     fontSize: 14.5,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontWeight: '600',
+    letterSpacing: 0.1,
   },
   playCtaTextCompact: {
     fontSize: 12,
@@ -607,7 +838,7 @@ const styles = StyleSheet.create({
   },
   ctaFocused: {
     borderColor: '#FFFFFF',
-    transform: [{scale: 1.04}],
+    transform: [{scale: 1.02}],
   },
   starButton: {
     width: 44,
@@ -635,8 +866,8 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   starButtonFocused: {
-    borderWidth: 2.5,
-    transform: [{scale: 1.06}],
+    borderWidth: 2,
+    transform: [{scale: 1.02}],
   },
   dotsRow: {
     flexDirection: 'row',
