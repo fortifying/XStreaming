@@ -30,7 +30,19 @@ function FriendsScreen({navigation}: any) {
       setFocusedIndex(prev => Math.max(0, prev - 1));
     },
     onDown: () => {
-      setFocusedIndex(prev => Math.min(friends.length - 1, prev + 1));
+      setFocusedIndex(prev => Math.min(Math.max(0, friends.length - 1), prev + 1));
+    },
+    onLT: () => {
+      setFocusedIndex(prev => Math.max(0, prev - 5));
+    },
+    onRT: () => {
+      setFocusedIndex(prev => Math.min(Math.max(0, friends.length - 1), prev + 5));
+    },
+    onRightStickUp: () => {
+      setFocusedIndex(prev => Math.max(0, prev - 2));
+    },
+    onRightStickDown: () => {
+      setFocusedIndex(prev => Math.min(Math.max(0, friends.length - 1), prev + 2));
     },
     onBack: () => {
       navigation.goBack();

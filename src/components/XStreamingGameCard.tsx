@@ -226,7 +226,7 @@ const XStreamingGameCard: React.FC<Props> = ({
           return [
             styles.cardPressable,
             isLight && styles.cardPressableLight,
-            cardActive && [styles.cardFocused, {borderColor: isLight ? primaryColor : '#39D353'}],
+            cardActive && [styles.cardFocused, {borderColor: primaryColor}],
             cardActive && isLight && styles.cardFocusedLight,
             pressed && styles.cardPressed,
           ];

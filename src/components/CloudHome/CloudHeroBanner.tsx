@@ -103,7 +103,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       ).slice(0, 2)
     : [];
   const starred = isStarred(activeItem);
-  const baseBg = isLight ? '#F3F4F6' : CLOUD_PALETTE.bg;
+  const baseBg = isLight ? '#F1F3F6' : CLOUD_PALETTE.bg;
 
   return (
     <View
@@ -132,16 +132,16 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         pointerEvents="none">
         <Defs>
           <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={baseBg} stopOpacity="0.96" />
-            <Stop offset="0.28" stopColor={baseBg} stopOpacity="0.78" />
-            <Stop offset="0.56" stopColor={baseBg} stopOpacity="0.26" />
-            <Stop offset="0.86" stopColor={baseBg} stopOpacity="0.04" />
-            <Stop offset="1" stopColor={baseBg} stopOpacity="0.32" />
+            <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
+            <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.78'} />
+            <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.26'} />
+            <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
+            <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.32'} />
           </LinearGradient>
           <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={baseBg} stopOpacity="0.92" />
-            <Stop offset="0.22" stopColor={baseBg} stopOpacity="0.18" />
-            <Stop offset="0.62" stopColor={baseBg} stopOpacity="0.06" />
+            <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.92'} />
+            <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.18'} />
+            <Stop offset="0.62" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
             <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
           </LinearGradient>
         </Defs>
@@ -239,15 +239,18 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
                 styles.playCta,
                 compact && styles.playCtaCompact,
                 isTvMode && styles.playCtaTv,
-                {backgroundColor: accentColor},
-                (focused || (isGamepadActive && focusedAction === 'play')) &&
+                {backgroundColor: accentColor, shadowColor: accentColor},
+                isLight && styles.playCtaLight,
+                (focused || (isGamepadActive && focusedAction === 'play')) && [
                   styles.ctaFocused,
+                  {borderColor: isLight ? '#111827' : '#FFFFFF'},
+                ],
                 pressed && styles.pressed,
               ]}>
               <Icon
                 source="play"
                 size={isTvMode ? 22 : compact ? 16 : 19}
-                color="#0B110E"
+                color="#FFFFFF"
               />
               <Text
                 style={[
@@ -255,7 +258,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
                   compact && styles.playCtaTextCompact,
                   isTvMode && styles.playCtaTextTv,
                 ]}>
-                {t('Start cloud game', {defaultValue: 'Start cloud game'})}
+                {t('Play', {defaultValue: 'Play'})}
               </Text>
             </Pressable>
 
@@ -405,8 +408,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   genrePillLight: {
-    backgroundColor: 'rgba(0, 0, 0, 0.06)',
-    borderColor: 'rgba(0, 0, 0, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
   },
   genreText: {
     color: CLOUD_PALETTE.textPrimary,
@@ -457,12 +460,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     borderRadius: 22,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     elevation: 4,
-    shadowColor: '#39D353',
+    shadowColor: '#000000',
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
+  },
+  playCtaLight: {
+    borderColor: 'transparent',
+    elevation: 2,
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
   },
   playCtaCompact: {
     height: 34,
@@ -476,10 +485,10 @@ const styles = StyleSheet.create({
     borderRadius: 25,
   },
   playCtaText: {
-    color: '#07110A',
+    color: '#FFFFFF',
     fontSize: 14.5,
     fontWeight: '800',
-    letterSpacing: 0.1,
+    letterSpacing: 0.2,
   },
   playCtaTextCompact: {
     fontSize: 12,
@@ -512,8 +521,9 @@ const styles = StyleSheet.create({
     borderRadius: 25,
   },
   starButtonLight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.88)',
-    borderColor: 'rgba(0, 0, 0, 0.14)',
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(17, 24, 39, 0.14)',
+    elevation: 1,
   },
   starButtonFocused: {
     borderWidth: 2.5,
@@ -538,7 +548,7 @@ const styles = StyleSheet.create({
   },
   dotInactiveLight: {
     width: 7,
-    backgroundColor: 'rgba(0, 0, 0, 0.20)',
+    backgroundColor: 'rgba(17, 24, 39, 0.26)',
   },
   pressed: {
     opacity: 0.82,
