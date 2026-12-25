@@ -21,10 +21,14 @@ interface Props {
   hasTVPreferredFocus?: boolean;
   isFocused?: boolean;
   hidePlayButton?: boolean;
+  variant?: 'poster' | 'landscape';
 }
 
 // Comprehensive resolver for Xbox Game Pass catalog, SIGL, v2, and mock image structures
-const resolvePosterUrls = (titleItem: any): {primary: string | null; fallback: string | null} => {
+const resolvePosterUrls = (
+  titleItem: any,
+  variant: 'poster' | 'landscape' = 'poster',
+): {primary: string | null; fallback: string | null} => {
   if (!titleItem) return {primary: null, fallback: null};
 
   const formatUrl = (u: any): string | null => {
@@ -33,6 +37,44 @@ const resolvePosterUrls = (titleItem: any): {primary: string | null; fallback: s
     if (!trimmed) return null;
     return trimmed.startsWith('http') ? trimmed : `https:${trimmed}`;
   };
+
+  if (variant === 'landscape') {
+    const heroRaw =
+      titleItem.Image_Hero?.URL ||
+      titleItem.Image_TitledHeroArt?.URL ||
+      titleItem.image_urls?.hero ||
+      titleItem.details?.heroUrl ||
+      (Array.isArray(titleItem.Images)
+        ? titleItem.Images.find(
+            (img: any) =>
+              img?.ImagePurpose === 'BrandedKeyArt' ||
+              img?.ImagePurpose === 'SuperHeroArt',
+          )?.URL
+        : null);
+    const tileRaw =
+      titleItem.Image_Tile?.URL ||
+      titleItem.image_urls?.box_art ||
+      titleItem.image_urls?.square_art ||
+      titleItem.Image_Poster?.URL ||
+      titleItem.image_urls?.poster ||
+      titleItem.Image_Box?.URL ||
+      titleItem.details?.boxArt?.url ||
+      titleItem.imageUrl ||
+      (Array.isArray(titleItem.Images)
+        ? titleItem.Images.find(
+            (img: any) =>
+              img?.ImagePurpose === 'BoxArt' ||
+              img?.ImagePurpose === 'Tile' ||
+              img?.ImagePurpose === 'Poster',
+          )?.URL
+        : null);
+    const primary = formatUrl(heroRaw);
+    const fallback = formatUrl(tileRaw);
+    return {
+      primary: primary || fallback,
+      fallback: primary && fallback !== primary ? fallback : null,
+    };
+  }
 
   const primaryRaw =
     titleItem.Image_Poster?.URL ||
@@ -75,6 +117,7 @@ const XStreamingGameCard: React.FC<Props> = ({
   hasTVPreferredFocus,
   isFocused: propFocused = false,
   hidePlayButton,
+  variant = 'poster',
 }) => {
   const theme = useTheme();
   const isLight = !theme.dark;
@@ -85,8 +128,8 @@ const XStreamingGameCard: React.FC<Props> = ({
     hidePlayButton !== undefined ? hidePlayButton : Platform.isTV;
 
   const {primary: primaryUrl, fallback: fallbackUrl} = React.useMemo(
-    () => resolvePosterUrls(titleItem),
-    [titleItem],
+    () => resolvePosterUrls(titleItem, variant),
+    [titleItem, variant],
   );
 
   const [useFallback, setUseFallback] = React.useState(false);
@@ -183,7 +226,7 @@ const XStreamingGameCard: React.FC<Props> = ({
           return [
             styles.cardPressable,
             isLight && styles.cardPressableLight,
-            cardActive && styles.cardFocused,
+            cardActive && [styles.cardFocused, {borderColor: isLight ? primaryColor : '#39D353'}],
             cardActive && isLight && styles.cardFocusedLight,
             pressed && styles.cardPressed,
           ];
@@ -216,17 +259,27 @@ const XStreamingGameCard: React.FC<Props> = ({
 
         {/* Action button overlay at the bottom - hidden when gamepad connected for clean poster look */}
         {!shouldHidePlay && (
-          <View style={styles.actionOverlay} pointerEvents="box-none">
+          <View
+            style={[
+              styles.actionOverlay,
+              height !== undefined && height <= 125 && styles.actionOverlayCompact,
+            ]}
+            pointerEvents="box-none">
             <Pressable
               onPress={handlePressPlay}
               focusable={false}
               hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
               style={({pressed}) => [
                 styles.playButton,
+                height !== undefined && height <= 125 && styles.playButtonCompact,
                 {backgroundColor: primaryColor},
                 pressed && styles.actionButtonPressed,
               ]}>
-              <Icon source="play" size={22} color={playIconColor} />
+              <Icon
+                source="play"
+                size={height !== undefined && height <= 125 ? 17 : 22}
+                color={playIconColor}
+              />
             </Pressable>
           </View>
         )}
@@ -314,6 +367,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     alignItems: 'center',
   },
+  actionOverlayCompact: {
+    left: 6,
+    right: 6,
+    bottom: 6,
+  },
   playButton: {
     width: 38,
     height: 38,
@@ -323,6 +381,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingLeft: 2, // Optical center alignment for play triangle
     overflow: 'hidden',
+  },
+  playButtonCompact: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    paddingLeft: 1.5,
   },
   actionButtonPressed: {
     opacity: 0.8,
@@ -338,6 +402,7 @@ export default React.memo(XStreamingGameCard, (prev, next) => {
   if (prev.isFocused !== next.isFocused) return false;
   if (prev.hasTVPreferredFocus !== next.hasTVPreferredFocus) return false;
   if (prev.hidePlayButton !== next.hidePlayButton) return false;
+  if (prev.variant !== next.variant) return false;
   if (prev.width !== next.width || prev.height !== next.height || prev.style !== next.style) return false;
 
   const prevImg =
