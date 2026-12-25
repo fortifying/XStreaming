@@ -119,7 +119,8 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           source={{uri: artUrl, cache: 'force-cache'}}
           style={styles.heroImage}
           resizeMode="cover"
-          fadeDuration={150}
+          resizeMethod="resize"
+          fadeDuration={0}
         />
       ) : null}
 
