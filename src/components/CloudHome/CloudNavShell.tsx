@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   },
   avatarSlotFocused: {
     borderWidth: 2,
-    transform: [{scale: 1.06}],
+    transform: [{scale: 1.02}],
   },
   sidebarNavGroup: {
     flex: 1,
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sidebarLabel: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '500',
     textAlign: 'center',
   },
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   sidebarLabelActive: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   moreButton: {
     width: 44,
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   },
   navItemFocused: {
     borderWidth: 2,
-    backgroundColor: 'rgba(57, 211, 83, 0.14)',
+    backgroundColor: 'transparent',
   },
   bottomNav: {
     flexDirection: 'row',
@@ -520,11 +520,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   bottomNavLabel: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '500',
   },
   bottomNavLabelActive: {
-    fontWeight: '700',
+    fontWeight: '600',
   },
   navHintBadge: {
     paddingHorizontal: 6,

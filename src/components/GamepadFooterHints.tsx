@@ -50,12 +50,13 @@ const BUTTON_CONFIG: Record<
     text: string;
     icon?: string;
     shape?: 'circle' | 'square';
+    solid?: boolean;
   }
 > = {
-  A: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
-  B: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
-  X: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
-  Y: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle'},
+  A: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
+  B: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
+  X: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
+  Y: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
   DPAD: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', icon: 'arrow-all', shape: 'square'},
   LB: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
   RB: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
@@ -63,7 +64,7 @@ const BUTTON_CONFIG: Record<
   RT: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
   L1: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
   R1: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', shape: 'square'},
-  MENU: {bg: 'rgba(255, 255, 255, 0.16)', text: '#F5F5F5', icon: 'menu', shape: 'square'},
+  MENU: {bg: '#F5F5F5', text: '#0E1117', icon: 'menu', shape: 'circle', solid: true},
 };
 
 const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
@@ -104,14 +105,14 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
             text: '#FFFFFF',
             shape: 'circle',
           };
-          const isFaceButton = cfg.shape === 'circle';
+          const isSolidBadge = cfg.solid === true || cfg.shape === 'circle';
           const badgeBg = isLight
-            ? isFaceButton
+            ? isSolidBadge
               ? '#181B22'
               : 'rgba(0, 0, 0, 0.10)'
             : cfg.bg;
           const badgeTextColor = isLight
-            ? isFaceButton
+            ? isSolidBadge
               ? '#FFFFFF'
               : '#1F2937'
             : cfg.text;

@@ -896,14 +896,6 @@ const CarouselSection = React.memo<CarouselSectionProps>(
           ]}>
           <View style={styles.sectionTitleCol}>
             <View style={styles.sectionTitleRowInner}>
-              {showAccentBar && (
-                <View
-                  style={[
-                    styles.sectionAccentBar,
-                    { backgroundColor: primary },
-                  ]}
-                />
-              )}
               <Text
                 style={[
                   styles.sectionTitle,
@@ -4157,7 +4149,7 @@ function CloudScreen({ navigation, route }: any) {
                             },
                             (isSortFocused || focused) && [
                               styles.searchGroupIconBtnFocused,
-                              { borderColor: isLight ? primary : '#39D353' },
+                              { borderColor: primary },
                             ],
                             pressed && { opacity: 0.7 },
                           ]}>
@@ -4187,7 +4179,7 @@ function CloudScreen({ navigation, route }: any) {
                             },
                             (isFilterFocused || focused) && [
                               styles.searchGroupIconBtnFocused,
-                              { borderColor: isLight ? primary : '#39D353' },
+                              { borderColor: primary },
                             ],
                             pressed && { opacity: 0.7 },
                           ]}>
@@ -4939,7 +4931,7 @@ const styles = StyleSheet.create({
   },
   searchBarButtonInline: {
     height: 34,
-    borderRadius: 17,
+    borderRadius: 10,
     paddingHorizontal: 0,
     paddingLeft: 12,
     paddingRight: 4,
@@ -5008,56 +5000,38 @@ const styles = StyleSheet.create({
   headerButtonFocused: {
     borderWidth: 2,
     borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-    transform: [{ scale: 1.08 }],
-    elevation: 8,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.5,
-    shadowRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    transform: [{ scale: 1.02 }],
   },
   searchBarButtonFocused: {
     borderWidth: 2,
     borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    transform: [{ scale: 1.02 }],
-    elevation: 8,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.5,
-    shadowRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    transform: [{ scale: 1.01 }],
   },
   pillButtonFocused: {
     borderWidth: 2,
     borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    transform: [{ scale: 1.08 }],
-    elevation: 8,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.5,
-    shadowRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    transform: [{ scale: 1.02 }],
   },
   categoryBackButtonFocused: {
     borderWidth: 2,
     borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    transform: [{ scale: 1.06 }],
-    elevation: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    transform: [{ scale: 1.02 }],
   },
   showAllHeaderButtonFocused: {
     borderWidth: 2,
     borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    transform: [{ scale: 1.06 }],
-    elevation: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    transform: [{ scale: 1.02 }],
   },
   showAllCardFocused: {
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    transform: [{ scale: 1.06 }],
-    elevation: 12,
-    shadowColor: '#FFFFFF',
-    shadowOpacity: 0.6,
-    shadowRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    transform: [{ scale: 1.02 }],
   },
   modalOptionFocused: {
     borderWidth: 2,
@@ -5089,12 +5063,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(46, 213, 115, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(46, 213, 115, 0.25)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
   },
   subscriptionBadgeWrapLandscape: {
     paddingVertical: 1,
@@ -5140,14 +5114,14 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#2ed573',
+    backgroundColor: '#A0A5AE',
     marginRight: 5,
   },
   subscriptionBadge: {
-    color: '#2ed573',
+    color: '#F5F5F5',
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    fontWeight: '600',
+    letterSpacing: 0.3,
   },
   subscriptionBadgeLandscape: {
     fontSize: 10,
@@ -5187,14 +5161,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 17,
+    borderRadius: 10,
     height: 34,
     paddingHorizontal: 10,
     overflow: 'hidden',
   },
   serverButtonLandscape: {
     height: 32,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingHorizontal: 8,
   },
   serverButtonLight: {
@@ -5245,8 +5219,8 @@ const styles = StyleSheet.create({
   serverCode: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontWeight: '600',
+    letterSpacing: 0.4,
     marginRight: 2,
   },
   serverCodeLight: {
@@ -5268,7 +5242,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#161b26',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 22,
+    borderRadius: 12,
     height: 44,
     paddingHorizontal: 16,
     marginTop: 12,
@@ -5277,7 +5251,7 @@ const styles = StyleSheet.create({
   searchBarButtonLandscape: {
     marginTop: 0,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 10,
     paddingHorizontal: 12,
     flex: 1,
   },
@@ -5348,10 +5322,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     transform: [{ scale: 1 }],
-    backgroundColor: 'rgba(46, 213, 115, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(46, 213, 115, 0.3)',
-    borderRadius: 17,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 10,
     height: 34,
     paddingHorizontal: 10,
     marginRight: 10,
@@ -5359,13 +5333,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   categoryBackButtonPressed: {
-    backgroundColor: 'rgba(46, 213, 115, 0.26)',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
     transform: [{ scale: 0.96 }],
   },
   categoryBackText: {
-    color: '#2ed573',
+    color: '#F5F5F5',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     marginLeft: 4,
   },
   categoryTitleWrap: {
@@ -5376,7 +5350,7 @@ const styles = StyleSheet.create({
   categoryTitleText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   categoryTitleTextLight: {
     color: '#111827',
@@ -5420,12 +5394,12 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.94 }],
   },
   iconPillButtonActive: {
-    borderColor: 'rgba(46, 213, 115, 0.4)',
-    backgroundColor: 'rgba(46, 213, 115, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   countPill: {
     height: 34,
-    borderRadius: 17,
+    borderRadius: 10,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     paddingHorizontal: 12,
     justifyContent: 'center',
@@ -5507,19 +5481,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     transform: [{ scale: 1 }],
-    paddingVertical: 3,
-    paddingHorizontal: 7,
-    borderRadius: 12,
-    backgroundColor: 'rgba(46, 213, 115, 0.1)',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     flexShrink: 0,
     overflow: 'hidden',
   },
   showAllHeaderButtonPressed: {
-    backgroundColor: 'rgba(46, 213, 115, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     transform: [{ scale: 0.96 }],
   },
   showAllHeaderText: {
-    color: '#2ed573',
+    color: '#F5F5F5',
     fontSize: 11,
     fontWeight: '600',
     marginRight: 2,
@@ -5529,7 +5503,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 1 }],
     backgroundColor: '#161922',
     borderWidth: 1,
-    borderColor: 'rgba(46, 213, 115, 0.3)',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -5542,15 +5516,15 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   showAllCardPressed: {
-    backgroundColor: 'rgba(46, 213, 115, 0.12)',
-    borderColor: '#2ed573',
+    backgroundColor: 'rgba(255, 255, 255, 0.10)',
+    borderColor: 'rgba(255, 255, 255, 0.35)',
     transform: [{ scale: 0.97 }],
   },
   showAllIconCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(46, 213, 115, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,
@@ -5558,7 +5532,7 @@ const styles = StyleSheet.create({
   showAllCardTitle: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
     marginBottom: 4,
   },
@@ -5566,7 +5540,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   showAllCardSubtitle: {
-    color: '#2ed573',
+    color: '#A0A5AE',
     fontSize: 11,
     fontWeight: '600',
     textAlign: 'center',
@@ -5671,7 +5645,7 @@ const styles = StyleSheet.create({
   },
   tutorialText: {
     textAlign: 'center',
-    color: '#2ed573',
+    color: '#A0A5AE',
     paddingBottom: 8,
   },
   dialogContainer: {
@@ -5766,7 +5740,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   modalOptionActive: {
-    backgroundColor: 'rgba(46, 213, 115, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   modalOptionText: {
     color: '#FFFFFF',
@@ -5777,7 +5751,7 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   modalOptionTextActive: {
-    color: '#2ed573',
+    color: '#F5F5F5',
     fontWeight: '700',
   },
   usbWarningText: {
