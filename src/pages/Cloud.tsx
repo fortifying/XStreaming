@@ -3405,6 +3405,13 @@ function CloudScreen({ navigation, route }: any) {
               activeKey={activeNavKey}
               onSelect={handleNavSelect}
               accentColor={primary}
+              gamerpic={gamerpic}
+              gamertag={gamertag}
+              tierTint={displayTier !== 'Free' ? tierBadgeMeta.tint : undefined}
+              onProfilePress={() => {
+                setShowPlaytimeModal(true);
+                refreshLiveCloudPlaytime();
+              }}
             />
           )}
           <View
@@ -3419,7 +3426,7 @@ function CloudScreen({ navigation, route }: any) {
               isLargeScreen && styles.topHeaderLarge,
               isLandscape && styles.topHeaderLandscape,
               {
-                paddingLeft: isLandscape ? 8 : PADDING_H,
+                paddingLeft: isLandscape ? 14 : PADDING_H,
                 paddingRight: PADDING_H,
                 paddingTop: isLandscape
                   ? Math.max(layout.safeTop, 4)
@@ -3437,31 +3444,31 @@ function CloudScreen({ navigation, route }: any) {
                   styles.profileRow,
                   isLandscape && styles.profileRowLandscape,
                 ]}>
-                {gamerpic ? (
-                  <Image
-                    source={{ uri: gamerpic }}
-                    style={[
-                      styles.gamerpicImage,
-                      isLandscape && styles.gamerpicImageLandscape,
-                      isLight && styles.gamerpicImageLight,
-                    ]}
-                  />
-                ) : (
-                  <XboxLogo
-                    size={isLandscape ? 30 : 38}
-                    color={
-                      displayTier === 'Free'
-                        ? isLight
-                          ? '#6B7280'
-                          : '#8b949e'
-                        : primary
-                    }
-                  />
-                )}
+                {!layout.showSidebar &&
+                  (gamerpic ? (
+                    <Image
+                      source={{ uri: gamerpic }}
+                      style={[
+                        styles.gamerpicImage,
+                        isLight && styles.gamerpicImageLight,
+                      ]}
+                    />
+                  ) : (
+                    <XboxLogo
+                      size={38}
+                      color={
+                        displayTier === 'Free'
+                          ? isLight
+                            ? '#6B7280'
+                            : '#8b949e'
+                          : primary
+                      }
+                    />
+                  ))}
                 <View
                   style={[
                     styles.profileInfo,
-                    isLandscape && styles.profileInfoLandscape,
+                    layout.showSidebar && styles.profileInfoLandscape,
                   ]}>
                   <Text
                     style={[
@@ -4418,7 +4425,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingLeft: 12,
     paddingRight: 4,
-    maxWidth: 380,
+    maxWidth: 420,
   },
   searchGroupContainer: {
     flexDirection: 'row',
@@ -4462,7 +4469,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   profileInfoLandscape: {
-    marginLeft: 8,
+    marginLeft: 0,
   },
   gamerpicImage: {
     width: 38,
