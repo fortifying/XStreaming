@@ -739,6 +739,8 @@ const CarouselSection = React.memo<CarouselSectionProps>(
       [data, hasMoreThanMax, maxItems],
     );
 
+    const cardMarginStyle = React.useMemo(() => ({ marginRight: gap }), [gap]);
+
     const renderCard = React.useCallback(
       ({ item, index }: { item: any; index: number }) => (
         <XStreamingGameCard
@@ -748,7 +750,7 @@ const CarouselSection = React.memo<CarouselSectionProps>(
           variant={cardVariant}
           onPress={onPress}
           onPlayPress={onPlayPress}
-          style={{ marginRight: gap }}
+          style={cardMarginStyle}
           hasTVPreferredFocus={false}
           isFocused={
             isGamepadActive && isSectionActive && focusedIndex === index
@@ -760,7 +762,7 @@ const CarouselSection = React.memo<CarouselSectionProps>(
         horizontalCardWidth,
         horizontalCardHeight,
         cardVariant,
-        gap,
+        cardMarginStyle,
         onPress,
         onPlayPress,
         isGamepadActive,
@@ -948,10 +950,11 @@ const CarouselSection = React.memo<CarouselSectionProps>(
           ]}
           getItemLayout={getItemLayout}
           onMomentumScrollEnd={onMomentumScrollEndCallback}
-          initialNumToRender={isLandscape ? 6 : 3}
-          maxToRenderPerBatch={isLandscape ? 4 : 2}
-          windowSize={3}
-          removeClippedSubviews={false}
+          initialNumToRender={isLandscape ? 4 : 3}
+          maxToRenderPerBatch={2}
+          updateCellsBatchingPeriod={40}
+          windowSize={2}
+          removeClippedSubviews={Platform.OS === 'android'}
           renderItem={renderCard}
           ListFooterComponent={renderFooter}
         />
@@ -1158,13 +1161,25 @@ function CloudScreen({ navigation, route }: any) {
   const layout = React.useMemo(
     () =>
       computeCloudLayout(
-        screenWidth,
-        screenHeight,
+        Math.round(screenWidth),
+        Math.round(screenHeight),
         Platform.isTV,
-        insets,
+        {
+          top: insets.top,
+          bottom: insets.bottom,
+          left: insets.left,
+          right: insets.right,
+        },
         Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0,
       ),
-    [screenWidth, screenHeight, insets],
+    [
+      screenWidth,
+      screenHeight,
+      insets.top,
+      insets.bottom,
+      insets.left,
+      insets.right,
+    ],
   );
   const isLandscape = layout.isLandscape;
   const isLargeScreen = layout.isTvMode || layout.isLandscape;
@@ -1896,10 +1911,13 @@ function CloudScreen({ navigation, route }: any) {
     }
   }, [currentPage, totalPages]);
 
-  const isItemStarred = (item: any) => {
-    const id = item.XCloudTitleId || item.titleId;
-    return starTitles.includes(id);
-  };
+  const isItemStarred = React.useCallback(
+    (item: any) => {
+      const id = item.XCloudTitleId || item.titleId;
+      return starTitles.includes(id);
+    },
+    [starTitles],
+  );
 
   const isScreenFocused = useIsFocused();
   const displayTierRef = React.useRef(displayTier);
@@ -4102,11 +4120,11 @@ function CloudScreen({ navigation, route }: any) {
               ]}
               ListHeaderComponent={carouselsHeader}
               renderItem={renderGridItem}
-              initialNumToRender={Platform.isTV ? 4 : isLandscape ? 4 : 6}
-              maxToRenderPerBatch={Platform.isTV ? 3 : isLandscape ? 2 : 3}
-              updateCellsBatchingPeriod={50}
-              windowSize={Platform.isTV ? 3 : isLandscape ? 4 : 5}
-              removeClippedSubviews={false}
+              initialNumToRender={Platform.isTV ? 4 : isLandscape ? 3 : 2}
+              maxToRenderPerBatch={2}
+              updateCellsBatchingPeriod={40}
+              windowSize={3}
+              removeClippedSubviews={Platform.OS === 'android'}
               onScrollToIndexFailed={info => {
                 try {
                   const offset =

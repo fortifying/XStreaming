@@ -403,7 +403,15 @@ export default React.memo(XStreamingGameCard, (prev, next) => {
   if (prev.hasTVPreferredFocus !== next.hasTVPreferredFocus) return false;
   if (prev.hidePlayButton !== next.hidePlayButton) return false;
   if (prev.variant !== next.variant) return false;
-  if (prev.width !== next.width || prev.height !== next.height || prev.style !== next.style) return false;
+  const prevMarginRight = prev.style?.marginRight;
+  const nextMarginRight = next.style?.marginRight;
+  if (
+    prev.width !== next.width ||
+    prev.height !== next.height ||
+    prevMarginRight !== nextMarginRight
+  ) {
+    return false;
+  }
 
   const prevImg =
     prev.titleItem?.Image_Poster?.URL ||
