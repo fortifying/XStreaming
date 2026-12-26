@@ -511,9 +511,9 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   bottomNavIconWrap: {
-    minWidth: 52,
+    minWidth: 44,
     height: 30,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',

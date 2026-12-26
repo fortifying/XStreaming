@@ -31,6 +31,7 @@ export interface GamepadFooterHintsProps {
   inline?: boolean;
   hints: GamepadHintItem[];
   forceDark?: boolean;
+  bottomOffset?: number;
 }
 
 const PS_LABEL_MAP: Record<string, string> = {
@@ -73,6 +74,7 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
   inline = false,
   hints,
   forceDark = false,
+  bottomOffset,
 }) => {
   const theme = useTheme();
   const isLight = !forceDark && theme.dark === false;
@@ -94,6 +96,7 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
           : isLandscape
           ? styles.overlayLandscape
           : styles.overlayPortrait,
+        typeof bottomOffset === 'number' ? {bottom: bottomOffset} : null,
       ]}>
       <View
         style={[
@@ -122,7 +125,7 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
             controllerType === 'playstation'
               ? PS_LABEL_MAP[hint.button] || hint.button
               : hint.button;
-          const isWideBadge = displayBtn.length > 1;
+          const isWideBadge = !cfg.icon && displayBtn.length > 1;
 
           return (
             <View key={`${hint.button}_${index}`} style={styles.hintRow}>
