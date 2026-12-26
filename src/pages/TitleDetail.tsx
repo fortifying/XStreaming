@@ -226,7 +226,35 @@ function hexToRgba(hex: string, alpha: number): string {
 function TitleDetail({navigation, route}: any) {
   const {t} = useTranslation();
   const theme = useTheme();
+  const isLight = !theme.dark;
   const primaryColor = theme.colors.primary || PALETTE.greenPrimary;
+  const ui = React.useMemo(
+    () =>
+      isLight
+        ? {
+            bg: '#F1F3F6',
+            bgSecondary: '#FFFFFF',
+            cardBg: '#E7EBF0',
+            headerBtnBg: 'rgba(255, 255, 255, 0.88)',
+            textPrimary: '#111827',
+            textSecondary: '#4B5563',
+            border: 'rgba(17, 24, 39, 0.10)',
+            scrimColor: '#F1F3F6',
+            backdropOpacity: 0.32,
+          }
+        : {
+            bg: PALETTE.bg,
+            bgSecondary: PALETTE.bgSecondary,
+            cardBg: PALETTE.cardBg,
+            headerBtnBg: 'rgba(29, 35, 44, 0.78)',
+            textPrimary: PALETTE.textPrimary,
+            textSecondary: PALETTE.textSecondary,
+            border: PALETTE.border,
+            scrimColor: '#101218',
+            backdropOpacity: 0.62,
+          },
+    [isLight],
+  );
   const insets = useSafeAreaInsets();
   const {width: screenWidth, height: screenHeight} = useWindowDimensions();
   const dispatch = useDispatch();
@@ -871,8 +899,8 @@ function TitleDetail({navigation, route}: any) {
     : [];
 
   const startButtonLabel = isFreeWithAds
-    ? t('Start cloud game with ads')
-    : t('Start game');
+    ? t('Play with ads', {defaultValue: 'Play with ads'})
+    : t('Play', {defaultValue: 'Play'});
   const buyButtonLabel = t('Get game');
 
   const horizontalPadding = isLandscape
@@ -1070,45 +1098,89 @@ function TitleDetail({navigation, route}: any) {
           onPress={() => navigation.goBack()}
           style={({pressed, focused}: any) => [
             styles.circleHeaderBtn,
-            (focused || (gamepadFocusVisible && focusedBtn === 'back')) &&
+            {backgroundColor: ui.headerBtnBg, borderColor: ui.border},
+            (focused || (gamepadFocusVisible && focusedBtn === 'back')) && [
               styles.circleBtnFocused,
+              {borderColor: primaryColor},
+            ],
             pressed && styles.btnPressed,
           ]}>
-          <Icon source="chevron-left" size={22} color={PALETTE.textPrimary} />
+          <Icon source="chevron-left" size={22} color={ui.textPrimary} />
         </Pressable>
-        <Text numberOfLines={1} style={styles.headerAppTitle}>
-          Xbox Cloud Gaming
+        <Text
+          numberOfLines={1}
+          style={[styles.headerAppTitle, {color: ui.textPrimary}]}>
+          XStreaming
         </Text>
       </View>
     </View>
   );
 
-  const renderStatusNotices = () => (
-    <>
-      {isByorg && (
-        <View style={styles.noticePill}>
-          <Icon source="alert-circle-outline" size={15} color="#FCA5A5" />
-          <Text style={styles.noticeErrorText}>{t('byorg')}</Text>
-        </View>
-      )}
-      {isPaidQuotaExhausted && (
-        <View style={styles.noticePill}>
-          <Icon source="clock-alert-outline" size={15} color="#FCA5A5" />
-          <Text style={styles.noticeErrorText}>
-            {t(
-              'Monthly cloud hours exhausted. Free ad-supported 30-min sessions or Cloud Playtime Packs apply until reset.',
-            )}
-          </Text>
-        </View>
-      )}
-      {warnTitles.indexOf(titleItem?.titleId) > -1 && (
-        <View style={styles.noticePill}>
-          <Icon source="alert-outline" size={15} color="#FDE68A" />
-          <Text style={styles.noticeWarnText}>{t('compatibleWarn')}</Text>
-        </View>
-      )}
-    </>
-  );
+  const renderStatusNotices = () => {
+    const errStyle = isLight
+      ? {
+          backgroundColor: '#FEE2E2',
+          borderColor: 'rgba(185, 28, 28, 0.25)',
+        }
+      : null;
+    const errColor = isLight ? '#991B1B' : '#FCA5A5';
+    const warnStyle = isLight
+      ? {
+          backgroundColor: '#FEF3C7',
+          borderColor: 'rgba(180, 83, 9, 0.25)',
+        }
+      : {
+          backgroundColor: 'rgba(245, 158, 11, 0.12)',
+          borderColor: 'rgba(245, 158, 11, 0.28)',
+        };
+    const warnColor = isLight ? '#92400E' : '#FDE68A';
+
+    return (
+      <>
+        {isByorg && (
+          <View
+            style={[
+              styles.noticePill,
+              isLandscape && styles.noticePillLandscape,
+              errStyle,
+            ]}>
+            <Icon source="alert-circle-outline" size={15} color={errColor} />
+            <Text style={[styles.noticeErrorText, {color: errColor}]}>
+              {t('byorg')}
+            </Text>
+          </View>
+        )}
+        {isPaidQuotaExhausted && (
+          <View
+            style={[
+              styles.noticePill,
+              isLandscape && styles.noticePillLandscape,
+              errStyle,
+            ]}>
+            <Icon source="clock-alert-outline" size={15} color={errColor} />
+            <Text style={[styles.noticeErrorText, {color: errColor}]}>
+              {t(
+                'Monthly cloud hours exhausted. Free ad-supported 30-min sessions or Cloud Playtime Packs apply until reset.',
+              )}
+            </Text>
+          </View>
+        )}
+        {warnTitles.indexOf(titleItem?.titleId) > -1 && (
+          <View
+            style={[
+              styles.noticePill,
+              isLandscape && styles.noticePillLandscape,
+              warnStyle,
+            ]}>
+            <Icon source="alert-outline" size={15} color={warnColor} />
+            <Text style={[styles.noticeWarnText, {color: warnColor}]}>
+              {t('compatibleWarn')}
+            </Text>
+          </View>
+        )}
+      </>
+    );
+  };
 
   const cloudAccessLabel = isFreeWithAds
     ? t('Stream for free with ads', {defaultValue: 'Free with Ads'})
@@ -1156,9 +1228,10 @@ function TitleDetail({navigation, route}: any) {
       <View
         style={[
           styles.detailsCard,
+          {backgroundColor: ui.bgSecondary, borderColor: ui.border},
           isCompactHeight && styles.detailsCardCompact,
         ]}>
-        <Text style={styles.detailsHeading}>
+        <Text style={[styles.detailsHeading, {color: ui.textPrimary}]}>
           {t('Game details', {defaultValue: 'About this game'})}
         </Text>
         <View style={styles.metaGrid}>
@@ -1167,10 +1240,15 @@ function TitleDetail({navigation, route}: any) {
               key={item.label}
               style={[
                 styles.metaCell,
+                {backgroundColor: ui.cardBg},
                 isLandscape && styles.metaCellLandscape,
               ]}>
-              <Text style={styles.metaLabel}>{item.label}</Text>
-              <Text numberOfLines={1} style={styles.metaValue}>
+              <Text style={[styles.metaLabel, {color: ui.textSecondary}]}>
+                {item.label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.metaValue, {color: ui.textPrimary}]}>
                 {item.value}
               </Text>
             </View>
@@ -1185,6 +1263,7 @@ function TitleDetail({navigation, route}: any) {
       <Text
         style={[
           styles.gameTitle,
+          {color: ui.textPrimary},
           isLandscape && !isCompactHeight && styles.gameTitleLarge,
           compact && styles.gameTitleCompact,
         ]}>
@@ -1197,16 +1276,18 @@ function TitleDetail({navigation, route}: any) {
             <Image
               source={{uri: publisherLogoUrl, cache: 'force-cache'}}
               onError={() => setPublisherLogoFailed(true)}
-              style={styles.publisherLogo}
+              style={[styles.publisherLogo, {backgroundColor: ui.cardBg}]}
             />
           ) : (
             <Icon
               source="gamepad-circle-outline"
               size={16}
-              color={PALETTE.textSecondary}
+              color={ui.textSecondary}
             />
           )}
-          <Text style={styles.publisherText}>{developerOrPublisher}</Text>
+          <Text style={[styles.publisherText, {color: ui.textSecondary}]}>
+            {developerOrPublisher}
+          </Text>
         </View>
       )}
 
@@ -1232,14 +1313,21 @@ function TitleDetail({navigation, route}: any) {
             </View>
           )}
           {genres.map(genre => (
-            <View key={genre} style={styles.genrePill}>
-              <Text style={styles.genreText}>{genre}</Text>
+            <View
+              key={genre}
+              style={[
+                styles.genrePill,
+                {backgroundColor: ui.cardBg, borderColor: ui.border},
+              ]}>
+              <Text style={[styles.genreText, {color: ui.textSecondary}]}>
+                {genre}
+              </Text>
             </View>
           ))}
         </View>
       )}
 
-      {renderStatusNotices()}
+      {isLandscape ? renderStatusNotices() : null}
 
       {!!description && (
         <Pressable
@@ -1333,17 +1421,21 @@ function TitleDetail({navigation, route}: any) {
               onPress={handleToggleStar}
               style={({pressed, focused}: any) => [
                 styles.secondaryActionBtn,
+                {backgroundColor: ui.cardBg, borderColor: ui.border},
                 isCompactHeight && styles.secondaryActionBtnCompact,
-                (focused || (gamepadFocusVisible && focusedBtn === 'star')) &&
+                (focused || (gamepadFocusVisible && focusedBtn === 'star')) && [
                   styles.secondaryBtnFocused,
+                  {borderColor: primaryColor},
+                ],
                 pressed && styles.btnPressed,
               ]}>
               <Icon
                 source={isStar ? 'bookmark' : 'bookmark-outline'}
                 size={18}
-                color={isStar ? primaryColor : PALETTE.textPrimary}
+                color={isStar ? primaryColor : ui.textPrimary}
               />
-              <Text style={styles.secondaryActionText}>
+              <Text
+                style={[styles.secondaryActionText, {color: ui.textPrimary}]}>
                 {isStar
                   ? t('Favorited', {defaultValue: 'Favorit'})
                   : t('Add to favorites', {defaultValue: 'Tambah ke Favorit'})}
@@ -1362,24 +1454,31 @@ function TitleDetail({navigation, route}: any) {
                   isNotOwned
                     ? styles.secondaryActionBtn
                     : styles.circleActionBtn,
+                  {backgroundColor: ui.cardBg, borderColor: ui.border},
                   isNotOwned &&
                     isCompactHeight &&
                     styles.secondaryActionBtnCompact,
                   (focused ||
                     (gamepadFocusVisible &&
-                      focusedBtn === (isNotOwned ? 'buy' : 'shortcut'))) &&
-                    (isNotOwned
+                      focusedBtn === (isNotOwned ? 'buy' : 'shortcut'))) && [
+                    isNotOwned
                       ? styles.secondaryBtnFocused
-                      : styles.circleBtnFocused),
+                      : styles.circleBtnFocused,
+                    {borderColor: primaryColor},
+                  ],
                   pressed && styles.btnPressed,
                 ]}>
                 <Icon
                   source={isNotOwned ? 'shopping-outline' : 'home-plus-outline'}
                   size={isNotOwned ? 17 : 20}
-                  color={PALETTE.textPrimary}
+                  color={ui.textPrimary}
                 />
                 {isNotOwned && (
-                  <Text style={styles.secondaryActionText}>
+                  <Text
+                    style={[
+                      styles.secondaryActionText,
+                      {color: ui.textPrimary},
+                    ]}>
                     {buyButtonLabel}
                   </Text>
                 )}
@@ -1458,6 +1557,12 @@ function TitleDetail({navigation, route}: any) {
           </View>
         </View>
 
+        {isByorg ||
+        isPaidQuotaExhausted ||
+        warnTitles.indexOf(titleItem?.titleId) > -1 ? (
+          <View style={styles.portraitNoticesWrap}>{renderStatusNotices()}</View>
+        ) : null}
+
         <View style={styles.portraitPrimaryRow}>
           <PrimaryPlayButton
             label={startButtonLabel}
@@ -1476,14 +1581,17 @@ function TitleDetail({navigation, route}: any) {
               onPress={handleToggleStar}
               style={({pressed, focused}: any) => [
                 styles.circleActionBtn,
-                (focused || (gamepadFocusVisible && focusedBtn === 'star')) &&
+                {backgroundColor: ui.cardBg, borderColor: ui.border},
+                (focused || (gamepadFocusVisible && focusedBtn === 'star')) && [
                   styles.circleBtnFocused,
+                  {borderColor: primaryColor},
+                ],
                 pressed && styles.btnPressed,
               ]}>
               <Icon
                 source={isStar ? 'bookmark' : 'bookmark-outline'}
                 size={21}
-                color={isStar ? primaryColor : PALETTE.textPrimary}
+                color={isStar ? primaryColor : ui.textPrimary}
               />
             </Pressable>
           </Animated.View>
@@ -1498,16 +1606,19 @@ function TitleDetail({navigation, route}: any) {
               onPress={isNotOwned ? handleBuyGame : handleAddToDesktop}
               style={({pressed, focused}: any) => [
                 styles.circleActionBtn,
+                {backgroundColor: ui.cardBg, borderColor: ui.border},
                 (focused ||
                   (gamepadFocusVisible &&
-                    focusedBtn === (isNotOwned ? 'buy' : 'shortcut'))) &&
+                    focusedBtn === (isNotOwned ? 'buy' : 'shortcut'))) && [
                   styles.circleBtnFocused,
+                  {borderColor: primaryColor},
+                ],
                 pressed && styles.btnPressed,
               ]}>
               <Icon
                 source={isNotOwned ? 'shopping-outline' : 'home-plus-outline'}
                 size={20}
-                color={PALETTE.textPrimary}
+                color={ui.textPrimary}
               />
             </Pressable>
           )}
@@ -1537,9 +1648,9 @@ function TitleDetail({navigation, route}: any) {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, {backgroundColor: ui.bg}]}>
       <StatusBar
-        barStyle="light-content"
+        barStyle={isLight ? 'dark-content' : 'light-content'}
         backgroundColor="transparent"
         translucent={true}
       />
@@ -1550,10 +1661,10 @@ function TitleDetail({navigation, route}: any) {
             source={{uri: heroUrl, cache: 'force-cache'}}
             resizeMode="cover"
             blurRadius={Platform.OS === 'android' ? 14 : 22}
-            style={styles.backdropImage}
+            style={[styles.backdropImage, {opacity: ui.backdropOpacity}]}
           />
           <Svg
-            key={isLandscape ? 'scrim_l' : 'scrim_p'}
+            key={`${isLandscape ? 'scrim_l' : 'scrim_p'}_${isLight ? 'lt' : 'dk'}`}
             width="100%"
             height="100%"
             viewBox="0 0 100 100"
@@ -1561,10 +1672,10 @@ function TitleDetail({navigation, route}: any) {
             style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id="heroScrimV" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#101218" stopOpacity="0.42" />
-                <Stop offset="0.48" stopColor="#101218" stopOpacity="0.78" />
-                <Stop offset="0.82" stopColor="#101218" stopOpacity="0.96" />
-                <Stop offset="1" stopColor="#101218" stopOpacity="1" />
+                <Stop offset="0" stopColor={ui.scrimColor} stopOpacity="0.42" />
+                <Stop offset="0.48" stopColor={ui.scrimColor} stopOpacity="0.78" />
+                <Stop offset="0.82" stopColor={ui.scrimColor} stopOpacity="0.96" />
+                <Stop offset="1" stopColor={ui.scrimColor} stopOpacity="1" />
               </LinearGradient>
             </Defs>
             <Rect
@@ -1677,8 +1788,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  portraitNoticesWrap: {
+    marginTop: 12,
+  },
   circleBtnFocused: {
-    borderColor: PALETTE.greenPrimary,
+    borderColor: '#FFFFFF',
     borderWidth: 2,
   },
   btnPressed: {
@@ -1788,7 +1902,7 @@ const styles = StyleSheet.create({
   },
   publisherText: {
     color: PALETTE.textSecondary,
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '500',
     flex: 1,
   },
@@ -1805,41 +1919,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(57, 211, 83, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(57, 211, 83, 0.28)',
-    borderRadius: 999,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   accessPillText: {
-    color: PALETTE.greenPrimary,
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: PALETTE.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
   },
   genrePill: {
     backgroundColor: PALETTE.cardBg,
     borderWidth: 1,
     borderColor: PALETTE.border,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   genreText: {
     color: PALETTE.textSecondary,
-    fontSize: 11.5,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '500',
   },
   descriptionWrap: {
     marginTop: 10,
   },
   descriptionText: {
     color: PALETTE.textSecondary,
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 20,
   },
   descriptionCompact: {
-    fontSize: 12.5,
+    fontSize: 12,
     lineHeight: 18,
   },
   noticePill: {
@@ -1852,17 +1966,28 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    marginBottom: 8,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  noticePillLandscape: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    marginTop: 10,
+    marginBottom: 2,
   },
   noticeErrorText: {
     color: '#FCA5A5',
     fontSize: 12,
-    flex: 1,
+    fontWeight: '500',
+    lineHeight: 16,
+    flexShrink: 1,
   },
   noticeWarnText: {
     color: '#FDE68A',
     fontSize: 12,
-    flex: 1,
+    fontWeight: '500',
+    lineHeight: 16,
+    flexShrink: 1,
   },
   portraitPrimaryRow: {
     flexDirection: 'row',
@@ -1905,7 +2030,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   secondaryBtnFocused: {
-    borderColor: PALETTE.greenPrimary,
+    borderColor: '#FFFFFF',
     borderWidth: 2,
   },
   detailsCard: {
@@ -1925,11 +2050,11 @@ const styles = StyleSheet.create({
   detailsHeading: {
     color: PALETTE.textPrimary,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   detailsDescription: {
     color: PALETTE.textSecondary,
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 20,
   },
   metaGrid: {
@@ -1943,8 +2068,6 @@ const styles = StyleSheet.create({
     minWidth: 130,
     backgroundColor: PALETTE.cardBg,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: PALETTE.border,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
@@ -1971,7 +2094,7 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.cardBg,
     borderWidth: 1,
     borderColor: PALETTE.border,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
@@ -1994,13 +2117,13 @@ const styles = StyleSheet.create({
   },
   bottomBarHint: {
     color: PALETTE.textSecondary,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '500',
   },
   bottomBackBtn: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 18,
+    borderRadius: 10,
     backgroundColor: PALETTE.cardBg,
     borderWidth: 1,
     borderColor: PALETTE.border,

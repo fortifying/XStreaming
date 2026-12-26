@@ -1,8 +1,8 @@
 import React from 'react';
 import {
+  BackHandler,
   FlatList,
   Image,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -10,10 +10,14 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import {Icon} from 'react-native-paper';
+import {Icon, Portal, useTheme} from 'react-native-paper';
 import {useTranslation} from 'react-i18next';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {useGamepadNavigation} from '../../utils/useGamepadNavigation';
+import {
+  useGamepadActiveState,
+  useGamepadNavigation,
+} from '../../utils/useGamepadNavigation';
+import GamepadFooterHints, {GamepadHintItem} from '../GamepadFooterHints';
 
 interface ScreenshotGalleryProps {
   screenshots: string[];
@@ -61,25 +65,51 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
     }
   }, [openIndexRequest, screenshots.length]);
 
+  const [isGamepadActive] = useGamepadActiveState();
+  const stepViewer = React.useCallback(
+    (delta: number) => {
+      setViewerIndex(prev => {
+        if (prev === null || screenshots.length === 0) {
+          return prev;
+        }
+        const next = Math.max(0, Math.min(screenshots.length - 1, prev + delta));
+        if (next !== prev) {
+          modalListRef.current?.scrollToIndex({index: next, animated: true});
+        }
+        return next;
+      });
+    },
+    [screenshots.length],
+  );
+
+  const viewerHints = React.useMemo<GamepadHintItem[]>(
+    () => [
+      {button: 'DPAD', label: t('Navigate', {defaultValue: 'Navigate'})},
+      {button: 'LB', label: t('Prev', {defaultValue: 'Prev'})},
+      {button: 'RB', label: t('Next', {defaultValue: 'Next'})},
+      {button: 'B', label: t('Close', {defaultValue: 'Close'})},
+    ],
+    [t],
+  );
+
+  React.useEffect(() => {
+    if (viewerIndex === null) {
+      return;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setViewerIndex(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [viewerIndex]);
+
   useGamepadNavigation({
     enabled: viewerIndex !== null,
     priority: 25,
-    onLeft: () => {
-      if (viewerIndex === null) {
-        return;
-      }
-      const next = Math.max(0, viewerIndex - 1);
-      setViewerIndex(next);
-      modalListRef.current?.scrollToIndex({index: next, animated: true});
-    },
-    onRight: () => {
-      if (viewerIndex === null) {
-        return;
-      }
-      const next = Math.min(screenshots.length - 1, viewerIndex + 1);
-      setViewerIndex(next);
-      modalListRef.current?.scrollToIndex({index: next, animated: true});
-    },
+    onLeft: () => stepViewer(-1),
+    onRight: () => stepViewer(1),
+    onLB: () => stepViewer(-1),
+    onRB: () => stepViewer(1),
     onSelect: () => {
       setViewerIndex(null);
     },
@@ -87,6 +117,12 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
       setViewerIndex(null);
     },
   });
+
+  const theme = useTheme();
+  const isLight = !theme.dark;
+  const primaryColor = theme.colors.primary;
+  const mutedColor = isLight ? '#4B5563' : '#A0A5AE';
+  const titleColor = isLight ? '#111827' : '#F5F5F5';
 
   if (!screenshots || screenshots.length === 0) {
     return null;
@@ -103,7 +139,11 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
     <View style={styles.section}>
       <View style={styles.headerRow}>
         <Text
-          style={[styles.sectionTitle, compact && styles.sectionTitleCompact]}>
+          style={[
+            styles.sectionTitle,
+            {color: titleColor},
+            compact && styles.sectionTitleCompact,
+          ]}>
           {t('Screenshots', {defaultValue: 'Screenshots'})}
         </Text>
         <Pressable
@@ -114,10 +154,10 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
             styles.seeAllBtn,
             pressed && styles.seeAllPressed,
           ]}>
-          <Text style={styles.seeAllText}>
+          <Text style={[styles.seeAllText, {color: mutedColor}]}>
             {t('See all', {defaultValue: 'Lihat semua'})}
           </Text>
-          <Icon source="chevron-right" size={16} color="#A0A5AE" />
+          <Icon source="chevron-right" size={16} color={mutedColor} />
         </Pressable>
       </View>
 
@@ -148,7 +188,10 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
             style={({pressed, focused}: any) => [
               styles.thumbWrap,
               {width: cardWidth, height: cardHeight},
-              (focused || focusedIndex === index) && styles.thumbFocused,
+              (focused || focusedIndex === index) && [
+                styles.thumbFocused,
+                {borderColor: primaryColor},
+              ],
               pressed && styles.thumbPressed,
             ]}>
             <Image
@@ -161,40 +204,36 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
         )}
       />
 
-      <Modal
-        visible={viewerIndex !== null}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setViewerIndex(null)}>
-        <View
-          style={[
-            styles.modalBackdrop,
-            {
-              paddingTop: insets.top + 12,
-              paddingBottom: insets.bottom + 12,
-              paddingLeft: insets.left + 12,
-              paddingRight: insets.right + 12,
-            },
-          ]}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalCounter}>
-              {viewerIndex !== null
-                ? `${viewerIndex + 1} / ${screenshots.length}`
-                : ''}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Close')}
-              onPress={() => setViewerIndex(null)}
-              style={({pressed}) => [
-                styles.modalCloseBtn,
-                pressed && styles.seeAllPressed,
-              ]}>
-              <Icon source="close" size={20} color="#F5F5F5" />
-            </Pressable>
-          </View>
+      {viewerIndex !== null && (
+        <Portal>
+          <View
+            style={[
+              styles.modalBackdrop,
+              {
+                paddingTop: insets.top + 12,
+                paddingBottom: insets.bottom + 12,
+                paddingLeft: insets.left + 12,
+                paddingRight: insets.right + 12,
+              },
+            ]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalCounter}>
+                {`${viewerIndex + 1} / ${screenshots.length}`}
+              </Text>
+              <Pressable
+                focusable={true}
+                accessibilityRole="button"
+                accessibilityLabel={t('Close')}
+                onPress={() => setViewerIndex(null)}
+                style={({pressed, focused}: any) => [
+                  styles.modalCloseBtn,
+                  focused && {borderColor: primaryColor, borderWidth: 2},
+                  pressed && styles.seeAllPressed,
+                ]}>
+                <Icon source="close" size={20} color="#F5F5F5" />
+              </Pressable>
+            </View>
 
-          {viewerIndex !== null && (
             <FlatList
               ref={modalListRef}
               horizontal
@@ -239,9 +278,15 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
                 </View>
               )}
             />
-          )}
-        </View>
-      </Modal>
+
+            <GamepadFooterHints
+              visible={isGamepadActive || Platform.isTV}
+              hints={viewerHints}
+              forceDark={true}
+            />
+          </View>
+        </Portal>
+      )}
     </View>
   );
 };
@@ -258,8 +303,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     color: '#F5F5F5',
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
     letterSpacing: 0.1,
   },
   sectionTitleCompact: {
@@ -303,8 +348,9 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 12, 16, 0.96)',
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(6, 8, 12, 0.98)',
+    zIndex: 9999,
   },
   modalHeader: {
     flexDirection: 'row',

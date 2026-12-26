@@ -6,7 +6,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {Icon, useTheme} from 'react-native-paper';
 
 function parseHexRgb(hex: string): [number, number, number] | null {
@@ -24,17 +23,6 @@ function parseHexRgb(hex: string): [number, number, number] | null {
     return Number.isNaN(r) ? null : [r, g, b];
   }
   return null;
-}
-
-function shadeHex(hex: string, factor: number): string {
-  const rgb = parseHexRgb(hex);
-  if (!rgb) {
-    return '#107C10';
-  }
-  const adjust = (v: number) =>
-    Math.max(0, Math.min(255, Math.round(v * (1 + factor))));
-  const toHex = (v: number) => adjust(v).toString(16).padStart(2, '0');
-  return `#${toHex(rgb[0])}${toHex(rgb[1])}${toHex(rgb[2])}`;
 }
 
 function isLightHex(hex: string): boolean {
@@ -69,8 +57,8 @@ const PrimaryPlayButton: React.FC<PrimaryPlayButtonProps> = ({
   hasTVPreferredFocus = false,
 }) => {
   const theme = useTheme();
+  const isLight = !theme.dark;
   const primaryColor = theme.colors.primary || '#188844';
-  const gradEnd = shadeHex(primaryColor, -0.25);
   const fgColor = isLightHex(primaryColor) ? '#0B110E' : '#FFFFFF';
   const height = compact ? 42 : 48;
   const radius = height / 2;
@@ -87,38 +75,15 @@ const PrimaryPlayButton: React.FC<PrimaryPlayButtonProps> = ({
       onPress={onPress}
       style={({pressed, focused: nativeFocused}: any) => [
         styles.button,
-        {height, borderRadius: radius},
+        {height, borderRadius: radius, backgroundColor: primaryColor},
         fullWidth ? styles.fullWidth : styles.autoWidth,
         isInactive && styles.disabled,
-        (focused || nativeFocused) && styles.focused,
+        (focused || nativeFocused) && [
+          styles.focused,
+          {borderColor: isLight ? '#111827' : '#FFFFFF'},
+        ],
         pressed && !isInactive && styles.pressed,
       ]}>
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {borderRadius: radius, overflow: 'hidden'},
-        ]}>
-        <Svg
-          width="100%"
-          height="100%"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none">
-          <Defs>
-            <LinearGradient id="xboxPlayGrad" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={primaryColor} />
-              <Stop offset="1" stopColor={gradEnd} />
-            </LinearGradient>
-          </Defs>
-          <Rect
-            x="0"
-            y="0"
-            width="100"
-            height="100"
-            fill="url(#xboxPlayGrad)"
-          />
-        </Svg>
-      </View>
-
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator size="small" color={fgColor} />
@@ -157,21 +122,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
+    height: '100%',
   },
   label: {
     color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
+    lineHeight: 20,
     letterSpacing: 0.1,
     includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   labelCompact: {
     fontSize: 14,
+    lineHeight: 18,
   },
   focused: {
     borderColor: '#FFFFFF',
-    borderWidth: 2.5,
+    borderWidth: 2,
   },
   pressed: {
     opacity: 0.9,
