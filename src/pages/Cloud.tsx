@@ -4842,6 +4842,11 @@ function CloudScreen({ navigation, route }: any) {
       <GamepadFooterHints
         visible={isGamepadActive || Platform.isTV}
         hints={gamepadHints}
+        bottomOffset={
+          layout.showBottomNav
+            ? layout.bottomNavHeight + layout.safeBottom + 10
+            : undefined
+        }
       />
     </View>
   );
@@ -5383,7 +5388,7 @@ const styles = StyleSheet.create({
   iconPillButtonLight: {
     backgroundColor: '#FFFFFF',
     borderColor: 'rgba(17, 24, 39, 0.12)',
-    elevation: 1,
+    elevation: 0,
   },
   iconPillButtonPressed: {
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
