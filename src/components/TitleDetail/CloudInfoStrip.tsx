@@ -1,6 +1,6 @@
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {Icon} from 'react-native-paper';
+import {Icon, useTheme} from 'react-native-paper';
 import {useTranslation} from 'react-i18next';
 
 interface CloudInfoStripProps {
@@ -23,6 +23,12 @@ const CloudInfoStrip: React.FC<CloudInfoStripProps> = ({
   capabilities = ['Cloud Gaming'],
 }) => {
   const {t} = useTranslation();
+  const theme = useTheme();
+  const isLight = !theme.dark;
+  const mutedColor = isLight ? '#4B5563' : '#A0A5AE';
+  const dividerColor = isLight
+    ? 'rgba(17, 24, 39, 0.14)'
+    : 'rgba(255, 255, 255, 0.12)';
 
   const items = React.useMemo(() => {
     return capabilities.slice(0, 4).map(cap => ({
@@ -36,12 +42,22 @@ const CloudInfoStrip: React.FC<CloudInfoStripProps> = ({
     <View style={[styles.container, compact && styles.containerCompact]}>
       {items.map((item, idx) => (
         <React.Fragment key={item.key}>
-          {idx > 0 && <View style={styles.divider} />}
+          {idx > 0 && (
+            <View style={[styles.divider, {backgroundColor: dividerColor}]} />
+          )}
           <View style={styles.item}>
-            <Icon source={item.icon} size={compact ? 14 : 16} color="#A0A5AE" />
+            <Icon
+              source={item.icon}
+              size={compact ? 14 : 16}
+              color={mutedColor}
+            />
             <Text
               numberOfLines={1}
-              style={[styles.label, compact && styles.labelCompact]}>
+              style={[
+                styles.label,
+                {color: mutedColor},
+                compact && styles.labelCompact,
+              ]}>
               {item.label}
             </Text>
           </View>
@@ -75,15 +91,11 @@ const styles = StyleSheet.create({
   },
   label: {
     color: '#A0A5AE',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '500',
   },
   labelCompact: {
-    fontSize: 11.5,
-  },
-  accentLabel: {
-    color: '#39D353',
-    fontWeight: '600',
+    fontSize: 11,
   },
 });
 

@@ -327,13 +327,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0, 0, 0, 0.08)',
   },
   cardFocused: {
-    borderWidth: 2.5,
-    borderColor: '#39D353',
-    transform: [{scale: 1.04}],
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    transform: [{scale: 1.02}],
   },
-  cardFocusedLight: {
-    borderColor: '#107C10',
-  },
+  cardFocusedLight: {},
   cardPressed: {
     opacity: 0.9,
     transform: [{scale: 0.98}],
@@ -407,7 +405,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#2ed573',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     justifyContent: 'center',
     alignItems: 'center',
     paddingLeft: 2, // Optical center alignment for play triangle

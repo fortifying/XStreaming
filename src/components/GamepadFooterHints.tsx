@@ -29,6 +29,7 @@ export interface GamepadHintItem {
 export interface GamepadFooterHintsProps {
   visible?: boolean;
   hints: GamepadHintItem[];
+  forceDark?: boolean;
 }
 
 const PS_LABEL_MAP: Record<string, string> = {
@@ -69,9 +70,10 @@ const BUTTON_CONFIG: Record<
 const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
   visible = true,
   hints,
+  forceDark = false,
 }) => {
   const theme = useTheme();
-  const isLight = theme.dark === false;
+  const isLight = !forceDark && theme.dark === false;
   const controllerType = useControllerType();
   const {width, height} = useWindowDimensions();
   const isLandscape = width > height;
