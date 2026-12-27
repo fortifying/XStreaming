@@ -419,6 +419,7 @@ function FriendsScreen({navigation}: any) {
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [menuVisible, setMenuVisible] = React.useState(false);
+  const [menuFocusedIndex, setMenuFocusedIndex] = React.useState(0);
   const [isGamepadActive, setIsGamepadActive] = useGamepadActiveState();
   const [focusedIndex, setFocusedIndex] = React.useState(0);
 
@@ -597,21 +598,52 @@ function FriendsScreen({navigation}: any) {
     return () => sub.remove();
   }, [closeOverlayOrGoBack]);
 
+  const menuItemCount = 4;
+  const executeMenuAction = React.useCallback(
+    (index: number) => {
+      setMenuVisible(false);
+      if (index === 0) {
+        fetchFriendsList('refresh');
+      } else if (index === 1) {
+        setSortBy('status');
+      } else if (index === 2) {
+        setSortBy('name');
+      } else if (index === 3) {
+        setSortBy('lastSeen');
+      }
+    },
+    [fetchFriendsList],
+  );
+
   useGamepadNavigation({
     onUp: () => {
+      if (menuVisible) {
+        setMenuFocusedIndex(prev => (prev - 1 + menuItemCount) % menuItemCount);
+        return;
+      }
       setFocusedIndex(prev => Math.max(0, prev - numColumns));
     },
     onDown: () => {
+      if (menuVisible) {
+        setMenuFocusedIndex(prev => (prev + 1) % menuItemCount);
+        return;
+      }
       setFocusedIndex(prev =>
         Math.min(Math.max(0, visibleFriends.length - 1), prev + numColumns),
       );
     },
     onLeft: () => {
+      if (menuVisible) {
+        return;
+      }
       if (numColumns > 1) {
         setFocusedIndex(prev => Math.max(0, prev - 1));
       }
     },
     onRight: () => {
+      if (menuVisible) {
+        return;
+      }
       if (numColumns > 1) {
         setFocusedIndex(prev =>
           Math.min(Math.max(0, visibleFriends.length - 1), prev + 1),
@@ -619,28 +651,49 @@ function FriendsScreen({navigation}: any) {
       }
     },
     onLB: () => {
+      if (menuVisible) {
+        return;
+      }
       cycleFilter(-1);
     },
     onRB: () => {
+      if (menuVisible) {
+        return;
+      }
       cycleFilter(1);
     },
     onLT: () => {
+      if (menuVisible) {
+        return;
+      }
       setFocusedIndex(prev => Math.max(0, prev - 5 * numColumns));
     },
     onRT: () => {
+      if (menuVisible) {
+        return;
+      }
       setFocusedIndex(prev =>
         Math.min(Math.max(0, visibleFriends.length - 1), prev + 5 * numColumns),
       );
     },
     onRightStickUp: () => {
+      if (menuVisible) {
+        return;
+      }
       setFocusedIndex(prev => Math.max(0, prev - 2 * numColumns));
     },
     onRightStickDown: () => {
+      if (menuVisible) {
+        return;
+      }
       setFocusedIndex(prev =>
         Math.min(Math.max(0, visibleFriends.length - 1), prev + 2 * numColumns),
       );
     },
     onActionY: () => {
+      if (menuVisible) {
+        return;
+      }
       setSearchOpen(prev => {
         if (prev) {
           setSearchQuery('');
@@ -649,7 +702,17 @@ function FriendsScreen({navigation}: any) {
       });
     },
     onMenu: () => {
-      setMenuVisible(prev => !prev);
+      setMenuVisible(prev => {
+        if (!prev) {
+          setMenuFocusedIndex(0);
+        }
+        return !prev;
+      });
+    },
+    onSelect: () => {
+      if (menuVisible) {
+        executeMenuAction(menuFocusedIndex);
+      }
     },
     onBack: closeOverlayOrGoBack,
   });
@@ -722,7 +785,7 @@ function FriendsScreen({navigation}: any) {
       style={[
         styles.root,
         {
-          backgroundColor: bgColor,
+          backgroundColor: 'transparent',
           paddingTop: insets.top,
           paddingLeft: insets.left,
           paddingRight: insets.right,
@@ -810,7 +873,10 @@ function FriendsScreen({navigation}: any) {
                 focusable={true}
                 accessibilityRole="button"
                 accessibilityLabel={t('More', {defaultValue: 'More'})}
-                onPress={() => setMenuVisible(true)}
+                onPress={() => {
+                  setMenuFocusedIndex(0);
+                  setMenuVisible(true);
+                }}
                 hitSlop={8}
                 style={({pressed}) => [
                   styles.iconBtn,
@@ -823,10 +889,12 @@ function FriendsScreen({navigation}: any) {
               leadingIcon="refresh"
               title={t('Refresh', {defaultValue: 'Refresh'})}
               titleStyle={{color: textPrimary}}
-              onPress={() => {
-                setMenuVisible(false);
-                fetchFriendsList('refresh');
-              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 0
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(0)}
             />
             <Menu.Item
               leadingIcon={sortBy === 'status' ? 'check' : 'account-clock'}
@@ -834,10 +902,12 @@ function FriendsScreen({navigation}: any) {
               titleStyle={{
                 color: sortBy === 'status' ? primaryColor : textPrimary,
               }}
-              onPress={() => {
-                setSortBy('status');
-                setMenuVisible(false);
-              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 1
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(1)}
             />
             <Menu.Item
               leadingIcon={sortBy === 'name' ? 'check' : 'sort-alphabetical-variant'}
@@ -845,10 +915,12 @@ function FriendsScreen({navigation}: any) {
               titleStyle={{
                 color: sortBy === 'name' ? primaryColor : textPrimary,
               }}
-              onPress={() => {
-                setSortBy('name');
-                setMenuVisible(false);
-              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 2
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(2)}
             />
             <Menu.Item
               leadingIcon={sortBy === 'lastSeen' ? 'check' : 'clock-outline'}
@@ -856,10 +928,12 @@ function FriendsScreen({navigation}: any) {
               titleStyle={{
                 color: sortBy === 'lastSeen' ? primaryColor : textPrimary,
               }}
-              onPress={() => {
-                setSortBy('lastSeen');
-                setMenuVisible(false);
-              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 3
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(3)}
             />
           </Menu>
         </View>

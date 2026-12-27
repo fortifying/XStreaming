@@ -119,12 +119,39 @@ const resolveHeroArtwork = (item: any): string | null => {
 const getHeroItemId = (item: any): string =>
   String(item?.productId || item?.XCloudTitleId || item?.titleId || '');
 
+const HERO_TOP_BIAS = 0.22;
+const DEFAULT_HERO_ASPECT = 16 / 9;
+
+const getHeroImageFrame = (
+  containerW: number,
+  containerH: number,
+  aspectRatio: number,
+) => {
+  if (containerW <= 0 || containerH <= 0 || !Number.isFinite(aspectRatio) || aspectRatio <= 0) {
+    return null;
+  }
+  const renderedH = containerW / aspectRatio;
+  if (renderedH <= containerH) {
+    return null;
+  }
+  const overflow = renderedH - containerH;
+  return {
+    position: 'absolute' as const,
+    left: 0,
+    top: -Math.round(overflow * HERO_TOP_BIAS),
+    width: containerW,
+    height: Math.ceil(renderedH),
+  };
+};
+
 const FadeInHeroImage: React.FC<{
   uri: string;
   reduceMotion: boolean;
+  frameStyle: any;
+  onAspectRatio?: (uri: string, ratio: number) => void;
   onComplete: (uri: string) => void;
   onError: (uri: string) => void;
-}> = React.memo(({uri, reduceMotion, onComplete, onError}) => {
+}> = React.memo(({uri, reduceMotion, frameStyle, onAspectRatio, onComplete, onError}) => {
   const opacity = React.useRef(new Animated.Value(0)).current;
   const startedRef = React.useRef(false);
   const unmountedRef = React.useRef(false);
@@ -138,29 +165,36 @@ const FadeInHeroImage: React.FC<{
     };
   }, []);
 
-  const handleLoad = React.useCallback(() => {
-    if (startedRef.current || unmountedRef.current) {
-      return;
-    }
-    startedRef.current = true;
-    if (reduceMotion) {
-      opacity.setValue(1);
-      onComplete(uri);
-      return;
-    }
-    const anim = Animated.timing(opacity, {
-      toValue: 1,
-      duration: 360,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    });
-    animRef.current = anim;
-    anim.start(({finished}) => {
-      if (finished && !unmountedRef.current) {
-        onComplete(uri);
+  const handleLoad = React.useCallback(
+    (e: any) => {
+      const src = e?.nativeEvent?.source;
+      if (src?.width > 0 && src?.height > 0 && onAspectRatio) {
+        onAspectRatio(uri, src.width / src.height);
       }
-    });
-  }, [uri, reduceMotion, opacity, onComplete]);
+      if (startedRef.current || unmountedRef.current) {
+        return;
+      }
+      startedRef.current = true;
+      if (reduceMotion) {
+        opacity.setValue(1);
+        onComplete(uri);
+        return;
+      }
+      const anim = Animated.timing(opacity, {
+        toValue: 1,
+        duration: 360,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      });
+      animRef.current = anim;
+      anim.start(({finished}) => {
+        if (finished && !unmountedRef.current) {
+          onComplete(uri);
+        }
+      });
+    },
+    [uri, reduceMotion, opacity, onAspectRatio, onComplete],
+  );
 
   const handleError = React.useCallback(() => {
     animRef.current?.stop();
@@ -170,7 +204,7 @@ const FadeInHeroImage: React.FC<{
   return (
     <Animated.Image
       source={{uri, cache: 'force-cache'}}
-      style={[styles.heroImage, {opacity}]}
+      style={[frameStyle || styles.heroImage, {opacity}]}
       resizeMode="cover"
       resizeMethod="resize"
       fadeDuration={0}
@@ -322,11 +356,35 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   const [failedArtUrls, setFailedArtUrls] = React.useState<Record<string, boolean>>(
     {},
   );
+  const [containerSize, setContainerSize] = React.useState({width: 0, height: 0});
+  const [aspectMap, setAspectMap] = React.useState<Record<string, number>>({});
   const latestArtUrlRef = React.useRef<string | null>(artUrl);
   latestArtUrlRef.current = artUrl;
   const lastItemIdRef = React.useRef<string>(activeItemId);
   const reduceMotionRef = React.useRef(false);
   const contentAnim = React.useRef(new Animated.Value(1)).current;
+
+  const handleAspectRatio = React.useCallback((uri: string, ratio: number) => {
+    if (!uri || !Number.isFinite(ratio) || ratio <= 0) {
+      return;
+    }
+    setAspectMap(prev =>
+      prev[uri] && Math.abs(prev[uri] - ratio) < 0.01
+        ? prev
+        : {...prev, [uri]: ratio},
+    );
+  }, []);
+
+  const handleContainerLayout = React.useCallback((e: any) => {
+    const {width: w, height: h} = e?.nativeEvent?.layout || {};
+    if (w > 0 && h > 0) {
+      setContainerSize(prev =>
+        prev.width === Math.round(w) && prev.height === Math.round(h)
+          ? prev
+          : {width: Math.round(w), height: Math.round(h)},
+      );
+    }
+  }, []);
 
   const handleIncomingComplete = React.useCallback((uri: string) => {
     if (uri !== latestArtUrlRef.current) {
@@ -420,8 +478,28 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   const starred = isStarred(activeItem);
   const baseBg = isLight ? '#F1F3F6' : CLOUD_PALETTE.bg;
 
+  const displayedFrameStyle = React.useMemo(
+    () =>
+      getHeroImageFrame(
+        containerSize.width,
+        containerSize.height,
+        (displayedArtUrl && aspectMap[displayedArtUrl]) || DEFAULT_HERO_ASPECT,
+      ),
+    [containerSize.width, containerSize.height, displayedArtUrl, aspectMap],
+  );
+  const incomingFrameStyle = React.useMemo(
+    () =>
+      getHeroImageFrame(
+        containerSize.width,
+        containerSize.height,
+        (incomingArtUrl && aspectMap[incomingArtUrl]) || DEFAULT_HERO_ASPECT,
+      ),
+    [containerSize.width, containerSize.height, incomingArtUrl, aspectMap],
+  );
+
   return (
     <View
+      onLayout={handleContainerLayout}
       style={[
         styles.container,
         {
@@ -432,10 +510,16 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       {displayedArtUrl ? (
         <Image
           source={{uri: displayedArtUrl, cache: 'force-cache'}}
-          style={styles.heroImage}
+          style={displayedFrameStyle || styles.heroImage}
           resizeMode="cover"
           resizeMethod="resize"
           fadeDuration={0}
+          onLoad={e => {
+            const src = e?.nativeEvent?.source;
+            if (src?.width > 0 && src?.height > 0 && displayedArtUrl) {
+              handleAspectRatio(displayedArtUrl, src.width / src.height);
+            }
+          }}
         />
       ) : null}
       {incomingArtUrl && incomingArtUrl !== displayedArtUrl ? (
@@ -443,6 +527,8 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           key={incomingArtUrl}
           uri={incomingArtUrl}
           reduceMotion={reduceMotionRef.current}
+          frameStyle={incomingFrameStyle}
+          onAspectRatio={handleAspectRatio}
           onComplete={handleIncomingComplete}
           onError={handleIncomingError}
         />

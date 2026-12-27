@@ -14,6 +14,8 @@ import {
   NativeModules,
   BackHandler,
   AppState,
+  TextInput,
+  Keyboard,
 } from 'react-native';
 import {
   Text,
@@ -1059,6 +1061,8 @@ function CloudScreen({ navigation, route }: any) {
 
   const [keyword, setKeyword] = React.useState('');
   const [currentPage, setCurrentPage] = React.useState(1);
+  const [isSearchInputFocused, setIsSearchInputFocused] = React.useState(false);
+  const searchInputRef = React.useRef<TextInput>(null);
 
   // User profile states
   const [fetchedGamertag, setFetchedGamertag] = React.useState<string>(() => {
@@ -1764,9 +1768,20 @@ function CloudScreen({ navigation, route }: any) {
     [navigation, displayTier],
   );
 
-  const handleOpenSearch = () => {
-    navigation.navigate('Search', { keyword });
-  };
+  const handleOpenSearch = React.useCallback(() => {
+    searchInputRef.current?.focus();
+  }, []);
+
+  const handleSearchChange = React.useCallback((text: string) => {
+    setKeyword(text);
+    setCurrentPage(1);
+  }, []);
+
+  const handleClearSearch = React.useCallback(() => {
+    setKeyword('');
+    setCurrentPage(1);
+    navigation.setParams({ keyword: '' });
+  }, [navigation]);
 
   const scrollToTop = () => {
     flatListRef.current?.scrollToOffset({ animated: true, offset: 0 });
@@ -2498,10 +2513,30 @@ function CloudScreen({ navigation, route }: any) {
 
   // Hardware and gesture back button handling for category view (only when Cloud is focused)
   React.useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      if (isSearchInputFocused) {
+        searchInputRef.current?.blur();
+        setIsSearchInputFocused(false);
+      }
+    });
+    return () => sub.remove();
+  }, [isSearchInputFocused]);
+
+  React.useEffect(() => {
     if (!isScreenFocused) {
       return;
     }
     const onBackPress = () => {
+      if (isSearchInputFocused) {
+        searchInputRef.current?.blur();
+        setIsSearchInputFocused(false);
+        Keyboard.dismiss();
+        return true;
+      }
+      if (keyword.length > 0) {
+        handleClearSearch();
+        return true;
+      }
       if (filterCategory !== 'all') {
         handleBackToHome();
         return true;
@@ -2514,7 +2549,14 @@ function CloudScreen({ navigation, route }: any) {
       onBackPress,
     );
     return () => backHandler.remove();
-  }, [isScreenFocused, filterCategory, handleBackToHome]);
+  }, [
+    isScreenFocused,
+    isSearchInputFocused,
+    keyword,
+    handleClearSearch,
+    filterCategory,
+    handleBackToHome,
+  ]);
 
   const heroItems = React.useMemo(() => {
     const merged: any[] = [];
@@ -3174,7 +3216,13 @@ function CloudScreen({ navigation, route }: any) {
       }
     },
     onBack: () => {
-      if (filterCategory !== 'all') {
+      if (isSearchInputFocused) {
+        searchInputRef.current?.blur();
+        setIsSearchInputFocused(false);
+        Keyboard.dismiss();
+      } else if (keyword.length > 0) {
+        handleClearSearch();
+      } else if (filterCategory !== 'all') {
         handleBackToHome();
       } else {
         navigation.goBack();
@@ -3237,8 +3285,9 @@ function CloudScreen({ navigation, route }: any) {
     },
     onSelect: () => {
       setShowMoreModal(false);
-      if (moreFocusedIndex === 0) handleOpenSearch();
-      else if (moreFocusedIndex === 1) navigation.navigate('Friends');
+      if (moreFocusedIndex === 0) {
+        setTimeout(() => handleOpenSearch(), 80);
+      } else if (moreFocusedIndex === 1) navigation.navigate('Friends');
       else if (moreFocusedIndex === 2) navigation.navigate('Achivements');
       else if (moreFocusedIndex === 3) navigation.navigate('History');
       else if (moreFocusedIndex === 4) navigation.navigate('Settings');
@@ -3892,7 +3941,7 @@ function CloudScreen({ navigation, route }: any) {
     <View
       style={[
         styles.rootContainer,
-        { backgroundColor: isLight ? '#F1F3F6' : CLOUD_PALETTE.bg },
+        { backgroundColor: 'transparent' },
       ]}
       onTouchStart={() => {
         if (!Platform.isTV) setIsGamepadActive(false);
@@ -4095,37 +4144,54 @@ function CloudScreen({ navigation, route }: any) {
                       styles.searchBarButtonInline,
                       styles.searchGroupContainer,
                       isLight && styles.searchBarButtonLight,
-                      isSearchFocused && [
+                      (isSearchFocused || isSearchInputFocused) && [
                         styles.searchBarButtonFocused,
-                        { borderColor: isLight ? primary : '#FFFFFF' },
+                        { borderColor: primary },
                       ],
                     ]}>
                     <Pressable
-                      focusable={true}
+                      focusable={false}
                       onPress={handleOpenSearch}
-                      style={({ pressed, focused }: any) => [
-                        styles.searchGroupInputTap,
-                        focused && styles.searchGroupInputFocused,
-                        pressed && { opacity: 0.78 },
-                      ]}>
+                      style={styles.searchGroupInputTap}>
                       <Icon
                         source="magnify"
                         size={16}
-                        color={keyword ? primary : isLight ? '#6B7280' : '#8b949e'}
+                        color={keyword || isSearchInputFocused ? primary : isLight ? '#6B7280' : '#8b949e'}
                       />
-                      <Text
+                      <TextInput
+                        ref={searchInputRef}
+                        value={keyword}
+                        onChangeText={handleSearchChange}
+                        onFocus={() => setIsSearchInputFocused(true)}
+                        onBlur={() => setIsSearchInputFocused(false)}
+                        onSubmitEditing={() => Keyboard.dismiss()}
+                        placeholder={t('Find games')}
+                        placeholderTextColor={isLight ? '#6B7280' : '#8b949e'}
+                        returnKeyType="search"
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        selectionColor={primary}
                         style={[
-                          styles.searchBarText,
+                          styles.searchBarInput,
                           styles.searchBarTextLandscape,
-                          isLight && styles.searchBarTextLight,
-                          keyword.length > 0 &&
-                          (isLight
+                          isLight
                             ? styles.searchBarTextActiveLight
-                            : styles.searchBarTextActive),
+                            : styles.searchBarTextActive,
                         ]}
-                        numberOfLines={1}>
-                        {keyword || t('Find games')}
-                      </Text>
+                      />
+                      {keyword.length > 0 && (
+                        <Pressable
+                          onPress={handleClearSearch}
+                          accessibilityLabel={t('Clear', { defaultValue: 'Clear' })}
+                          accessibilityRole="button"
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}>
+                          <Icon
+                            source="close-circle"
+                            size={16}
+                            color={isLight ? '#6B7280' : '#8b949e'}
+                          />
+                        </Pressable>
+                      )}
                     </Pressable>
 
                     {filterCategory === 'all' && (
@@ -4234,6 +4300,31 @@ function CloudScreen({ navigation, route }: any) {
                     color={isLight ? '#4B5563' : '#8b949e'}
                   />
                 </Pressable>
+                {!isLandscape && (
+                  <Pressable
+                    focusable={true}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Settings')}
+                    onPress={() => navigation.navigate('Settings')}
+                    style={({ pressed, focused }: any) => [
+                      styles.headerSettingsButton,
+                      isLight && styles.serverButtonLight,
+                      focused && [
+                        styles.headerButtonFocused,
+                        { borderColor: primary },
+                      ],
+                      pressed &&
+                        (isLight
+                          ? styles.serverButtonPressedLight
+                          : styles.serverButtonPressed),
+                    ]}>
+                    <Icon
+                      source="cog-outline"
+                      size={18}
+                      color={isLight ? '#374151' : '#e6edf3'}
+                    />
+                  </Pressable>
+                )}
               </View>
             </View>
 
@@ -4244,46 +4335,48 @@ function CloudScreen({ navigation, route }: any) {
                 styles.searchRow,
               ]}>
               <Pressable
-                focusable={true}
+                focusable={false}
                 onPress={handleOpenSearch}
-                style={({ pressed, focused }: any) => [
+                style={[
                   styles.searchBarButton,
                   isLandscape && styles.searchBarButtonLandscape,
                   isLight && styles.searchBarButtonLight,
-                  (isSearchFocused || focused) && [
+                  (isSearchFocused || isSearchInputFocused) && [
                     styles.searchBarButtonFocused,
-                    { borderColor: isLight ? primary : '#FFFFFF' },
+                    { borderColor: primary },
                   ],
-                  pressed &&
-                  (isLight
-                    ? styles.searchBarButtonPressedLight
-                    : styles.searchBarButtonPressed),
                 ]}>
                 <Icon
                   source="magnify"
                   size={20}
-                  color={keyword ? primary : isLight ? '#6B7280' : '#8b949e'}
+                  color={keyword || isSearchInputFocused ? primary : isLight ? '#6B7280' : '#8b949e'}
                 />
-                <Text
+                <TextInput
+                  ref={searchInputRef}
+                  value={keyword}
+                  onChangeText={handleSearchChange}
+                  onFocus={() => setIsSearchInputFocused(true)}
+                  onBlur={() => setIsSearchInputFocused(false)}
+                  onSubmitEditing={() => Keyboard.dismiss()}
+                  placeholder={t('Find games')}
+                  placeholderTextColor={isLight ? '#6B7280' : '#8b949e'}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  selectionColor={primary}
                   style={[
-                    styles.searchBarText,
+                    styles.searchBarInput,
                     isLandscape && styles.searchBarTextLandscape,
-                    isLight && styles.searchBarTextLight,
-                    keyword.length > 0 &&
-                    (isLight
+                    isLight
                       ? styles.searchBarTextActiveLight
-                      : styles.searchBarTextActive),
+                      : styles.searchBarTextActive,
                   ]}
-                  numberOfLines={1}>
-                  {keyword || t('Find games')}
-                </Text>
+                />
                 {keyword.length > 0 && (
                   <Pressable
-                    onPress={e => {
-                      e?.stopPropagation?.();
-                      setKeyword('');
-                      navigation.setParams({ keyword: '' });
-                    }}
+                    onPress={handleClearSearch}
+                    accessibilityLabel={t('Clear', { defaultValue: 'Clear' })}
+                    accessibilityRole="button"
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                     <Icon
                       source="close-circle"
@@ -4602,6 +4695,8 @@ function CloudScreen({ navigation, route }: any) {
               ref={flatListRef}
               data={pagedTitles}
               key={numColumns}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
               onScroll={handleGridScroll}
               onLayout={e => {
                 listViewportHeightRef.current = e.nativeEvent.layout.height;
@@ -4855,7 +4950,7 @@ function CloudScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    backgroundColor: CLOUD_PALETTE.bg,
+    backgroundColor: 'transparent',
   },
   shellRow: {
     flex: 1,
@@ -4935,7 +5030,7 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   searchBarButtonInline: {
-    height: 34,
+    height: 36,
     borderRadius: 10,
     paddingHorizontal: 0,
     paddingLeft: 12,
@@ -4952,7 +5047,15 @@ const styles = StyleSheet.create({
     height: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 6,
+    gap: 8,
+    paddingRight: 8,
+  },
+  searchBarInput: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    paddingVertical: 0,
+    margin: 0,
   },
   searchGroupInputFocused: {
     opacity: 1,
@@ -5158,6 +5261,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  headerSettingsButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   serverButton: {
     flexDirection: 'row',

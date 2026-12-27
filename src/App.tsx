@@ -24,6 +24,7 @@ import {
 } from 'react-native-paper';
 
 import {
+  CardStyleInterpolators,
   createStackNavigator,
   HeaderStyleInterpolators,
 } from '@react-navigation/stack';
@@ -126,20 +127,9 @@ const PAGE_BACKGROUND_DARK = '#111320';
 
 const withPageBackground = (ScreenComponent: any) => {
   const WrappedScreen = (props: any) => {
-    const theme = useTheme();
-    const isLight = !theme.dark;
-    const primaryColor = theme.colors.primary;
-
     return (
-      <View
-        style={[
-          styles.backgroundScreen,
-          isLight ? styles.backgroundScreenLight : styles.backgroundScreenDark,
-        ]}>
-        <XboxSymbolBackground isLight={isLight} primaryColor={primaryColor} />
-        <View style={styles.backgroundContent}>
-          <ScreenComponent {...props} />
-        </View>
+      <View style={styles.backgroundContent}>
+        <ScreenComponent {...props} />
       </View>
     );
   };
@@ -213,6 +203,59 @@ const settingsTransitionSpec = {
   },
 };
 
+const forTransparentFadeSlide = ({current, next}: any) => {
+  const progress = Animated.add(
+    current.progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 1],
+      extrapolate: 'clamp',
+    }),
+    next
+      ? next.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, 1],
+          extrapolate: 'clamp',
+        })
+      : 0,
+  );
+
+  return {
+    cardStyle: {
+      opacity: progress.interpolate({
+        inputRange: [0, 0.35, 1, 1.35, 2],
+        outputRange: [0, 0, 1, 0, 0],
+        extrapolate: 'clamp',
+      }),
+      transform: [
+        {
+          translateX: progress.interpolate({
+            inputRange: [0, 1, 2],
+            outputRange: [24, 0, -24],
+            extrapolate: 'clamp',
+          }),
+        },
+      ],
+    },
+  };
+};
+
+const smoothSlideTransitionSpec = {
+  open: {
+    animation: 'timing' as const,
+    config: {
+      duration: 220,
+      easing: Easing.bezier(0.2, 0, 0, 1),
+    },
+  },
+  close: {
+    animation: 'timing' as const,
+    config: {
+      duration: 190,
+      easing: Easing.bezier(0.2, 0, 0, 1),
+    },
+  },
+};
+
 const HomeBackgroundScreen = withPageBackground(HomeScreen);
 const CloudBackgroundScreen = withPageBackground(CloudScreen);
 const FriendsBackgroundScreen = withPageBackground(FriendsScreen);
@@ -221,11 +264,11 @@ const AchivementDetailBackgroundScreen = withPageBackground(
   AchivementDetailScreen,
 );
 const LoginBackgroundScreen = withPageBackground(LoginScreen);
-const SettingsBackgroundScreen = withSolidPageBackground(SettingsScreen);
+const SettingsBackgroundScreen = withPageBackground(SettingsScreen);
 const SettingsGroupBackgroundScreen = withPageBackground(SettingsGroupScreen);
 const SettingDetailBackgroundScreen = withPageBackground(SettingDetailScreen);
 const LsfgDllGuideBackgroundScreen = withPageBackground(LsfgDllGuideScreen);
-const TitleDetailBackgroundScreen = withPageBackground(TitleDetailScreen);
+const TitleDetailBackgroundScreen = withSolidPageBackground(TitleDetailScreen);
 const DebugBackgroundScreen = withPageBackground(DebugScreen);
 const GameMapBackgroundScreen = withPageBackground(GameMapScreen);
 const NativeGameMapBackgroundScreen = withPageBackground(NativeGameMapScreen);
@@ -509,21 +552,55 @@ function App() {
           updateProgress.downloadedBytes,
         )}`;
 
+  const smoothSlideOptions = React.useMemo(
+    () => ({
+      headerShown: false,
+      cardStyleInterpolator: forTransparentFadeSlide,
+      transitionSpec: smoothSlideTransitionSpec,
+      gestureEnabled: true,
+      gestureDirection: 'horizontal' as const,
+      cardStyle: styles.transparentCard,
+    }),
+    [],
+  );
+
+  const isLightTheme = !paperTheme.dark;
+
   return (
     <>
       <Provider store={store}>
         <PaperProvider theme={paperTheme}>
-          <NavigationContainer
-            ref={navigationRef}
-            theme={navigationTheme}
-            onReady={() => {
-              if (pendingTitleShortcutRef.current) {
-                const shortcut = pendingTitleShortcutRef.current;
-                pendingTitleShortcutRef.current = null;
-                openTitleShortcut(shortcut);
-              }
-            }}>
-            <RootStack.Navigator>
+          <View
+            style={[
+              styles.backgroundScreen,
+              isLightTheme
+                ? styles.backgroundScreenLight
+                : styles.backgroundScreenDark,
+            ]}>
+            <XboxSymbolBackground
+              isLight={isLightTheme}
+              primaryColor={paperTheme.colors.primary}
+            />
+            <NavigationContainer
+              ref={navigationRef}
+              theme={{
+                ...navigationTheme,
+                colors: {
+                  ...navigationTheme.colors,
+                  background: 'transparent',
+                },
+              }}
+              onReady={() => {
+                if (pendingTitleShortcutRef.current) {
+                  const shortcut = pendingTitleShortcutRef.current;
+                  pendingTitleShortcutRef.current = null;
+                  openTitleShortcut(shortcut);
+                }
+              }}>
+              <RootStack.Navigator
+                screenOptions={{
+                  cardStyle: styles.transparentCard,
+                }}>
               <RootStack.Group>
                 <RootStack.Screen
                   name="Home"
@@ -612,12 +689,12 @@ function App() {
                 <RootStack.Screen
                   name="Friends"
                   component={FriendsBackgroundScreen}
-                  options={{title: t('Friends')}}
+                  options={{title: t('Friends'), ...smoothSlideOptions}}
                 />
                 <RootStack.Screen
                   name="Achivements"
                   component={AchivementBackgroundScreen}
-                  options={{title: t('Achivements')}}
+                  options={{title: t('Achivements'), ...smoothSlideOptions}}
                 />
                 <RootStack.Screen
                   name="About"
@@ -702,6 +779,7 @@ function App() {
                 <RootStack.Screen
                   name="AchivementDetail"
                   component={AchivementDetailBackgroundScreen}
+                  options={smoothSlideOptions}
                 />
                 <RootStack.Screen
                   name="GameMapDetail"
@@ -711,6 +789,7 @@ function App() {
               </RootStack.Group>
             </RootStack.Navigator>
           </NavigationContainer>
+          </View>
           <Portal>
             <Dialog
               visible={updateProgressVisible}

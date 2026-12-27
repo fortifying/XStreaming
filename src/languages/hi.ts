@@ -60,7 +60,8 @@ export default {
     'Loading...': 'लोड हो रहा है...',
     'Start stream': 'स्ट्रीमिंग शुरू करें',
     'Power on and start stream': 'पावर ऑन और स्ट्रीमिंग शुरू करें',
-    'Start game': 'गेम शुरू करें',
+    Play: 'खेलें',
+    'Play with ads': 'विज्ञापनों के साथ खेलें',
     'Local connect': 'स्थानीय कनेक्शन',
     'Remote connect': 'रिमोट कनेक्शन',
     'Search game': 'गेम खोजें',
@@ -646,7 +647,6 @@ export default {
     Favorited: 'पसंदीदा',
     'Buy to Play': 'खेलने के लिए खरीदें',
     'Game Pass': 'Game Pass',
-    'Start cloud game with ads': 'विज्ञापनों के साथ क्लाउड गेम शुरू करें',
     'Playtime: {{time}}': 'खेलने का समय: {{time}}',
   },
 };
