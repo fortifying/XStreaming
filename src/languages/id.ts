@@ -72,7 +72,8 @@ export default {
     'Loading...': 'Memuat...',
     'Start stream': 'Mulai streaming',
     'Power on and start stream': 'Nyalakan konsol & mulai streaming',
-    'Start game': 'Mulai cloud game',
+    Play: 'Mainkan',
+    'Play with ads': 'Mainkan dengan iklan',
     'Local connect': 'Koneksi lokal',
     'Remote connect': 'Koneksi jarak jauh',
     'Search game': 'Cari game',
@@ -529,6 +530,7 @@ export default {
     useMsalLoginDesc:
       'Paksa penggunaan metode masuk berbasis kode otorisasi browser. Aktifkan jika login standar atau akses cloud gaming mengalami kendala.',
     Completed: 'Selesai',
+    'In progress': 'Berjalan',
     coop_title: 'Co-op lokal (Eksperimental)',
     coop_desc:
       'Aktifkan mode multiplayer lokal 2 pemain. Pastikan tidak ada kontroler yang terpasang langsung di konsol dan kedua kontroler tersambung ke perangkat Anda. Tidak semua judul game mendukung fitur ini.',
@@ -613,7 +615,6 @@ export default {
     'Play with touch': 'Mainkan dengan sentuhan',
     'Play with Game Pass': 'Mainkan dengan Game Pass',
     'Stream for free with ads': 'Streaming gratis dengan iklan',
-    'Start cloud game with ads': 'Mulai cloud game dengan iklan',
     'Get game': 'Dapatkan game',
     PurchaseNoticeTitle: 'Informasi Pembelian',
     PurchaseNoticeDesc:

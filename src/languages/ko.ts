@@ -52,7 +52,8 @@ export default {
     'Loading...': '로딩 중...',
     'Start stream': '스트리밍 시작',
     'Power on and start stream': '전원 켜고 스트리밍 시작',
-    'Start game': '클라우드 게임 시작',
+    Play: '플레이',
+    'Play with ads': '광고와 함께 플레이',
     'Local connect': '로컬 연결',
     'Remote connect': '원격 연결',
     'Search game': '게임 검색',
@@ -548,7 +549,6 @@ export default {
     Favorited: '즐겨찾기됨',
     'Buy to Play': '구매 후 플레이',
     'Game Pass': 'Game Pass',
-    'Start cloud game with ads': '광고 포함 클라우드 게임 시작',
     'Playtime: {{time}}': '플레이 시간: {{time}}',
   },
 };

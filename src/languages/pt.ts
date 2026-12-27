@@ -58,7 +58,8 @@ export default {
     'Loading...': 'Carregando...',
     'Start stream': 'Iniciar streaming',
     'Power on and start stream': 'Ligar e iniciar streaming',
-    'Start game': 'Iniciar jogo',
+    Play: 'Jogar',
+    'Play with ads': 'Jogar com anúncios',
     'Local connect': 'Conexão local',
     'Remote connect': 'Conexão remota',
     'Search game': 'Buscar jogo',
@@ -611,7 +612,6 @@ export default {
     Favorited: 'Favoritado',
     'Buy to Play': 'Comprar para jogar',
     'Game Pass': 'Game Pass',
-    'Start cloud game with ads': 'Iniciar jogo na nuvem com anúncios',
     'Playtime: {{time}}': 'Tempo de jogo: {{time}}',
   },
 };

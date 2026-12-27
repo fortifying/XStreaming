@@ -52,7 +52,8 @@ export default {
     'Loading...': '加載中...',
     'Start stream': '開始串流',
     'Power on and start stream': '開機並串流',
-    'Start game': '開始雲遊戲',
+    Play: '遊玩',
+    'Play with ads': '含廣告遊玩',
     'Local connect': '本地連接',
     'Remote connect': '遠程連接',
     'Search game': '搜索遊戲',
@@ -594,7 +595,6 @@ export default {
     Favorited: '已收藏',
     'Buy to Play': '購買後遊玩',
     'Game Pass': 'Game Pass',
-    'Start cloud game with ads': '觀看廣告開始雲端遊戲',
     'Playtime: {{time}}': '遊玩時間: {{time}}',
   },
 };

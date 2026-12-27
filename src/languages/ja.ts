@@ -53,7 +53,8 @@ export default {
     'Loading...': '読み込み中...',
     'Start stream': 'ストリーミング開始',
     'Power on and start stream': '電源を入れて開始',
-    'Start game': 'ゲーム開始',
+    Play: 'プレイ',
+    'Play with ads': '広告付きでプレイ',
     'Local connect': 'ローカル接続',
     'Remote connect': 'リモート接続',
     'Search game': 'ゲーム検索',
@@ -552,7 +553,6 @@ export default {
     Favorited: 'お気に入り済み',
     'Buy to Play': '購入してプレイ',
     'Game Pass': 'Game Pass',
-    'Start cloud game with ads': '広告付きでクラウドゲームを開始',
     'Playtime: {{time}}': 'プレイ時間: {{time}}',
   },
 };

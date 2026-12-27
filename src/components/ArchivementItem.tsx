@@ -1,151 +1,347 @@
 import React from 'react';
 import {
-  StyleSheet,
-  View,
   Image,
   Pressable,
-  ActivityIndicator,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import {Text, Icon, ProgressBar, useTheme} from 'react-native-paper';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import {Icon} from 'react-native-paper';
+
+function withAlpha(color: string, alpha: number): string {
+  if (!color) {
+    return `rgba(128, 128, 128, ${alpha})`;
+  }
+  const trimmed = color.trim();
+  if (trimmed.startsWith('#')) {
+    let hex = trimmed.slice(1);
+    if (hex.length === 3) {
+      hex = hex
+        .split('')
+        .map(ch => ch + ch)
+        .join('');
+    }
+    if (hex.length === 6) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+    }
+  }
+  const rgbMatch = trimmed.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
+  }
+  return trimmed;
+}
+
+export function getAchievementProgress(item: any): number {
+  if (!item) {
+    return 0;
+  }
+  if (item.progressState === 'Achieved') {
+    return 1;
+  }
+  const req = item.progression?.requirements?.[0];
+  if (req && req.target > 0) {
+    return Math.max(0, Math.min(1, Number(req.current || 0) / Number(req.target)));
+  }
+  return 0;
+}
+
+export function getAchievementScore(item: any): number {
+  const raw = item?.rewards?.[0]?.value;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+}
 
 type Props = {
   item: any;
+  index?: number;
+  isFocused?: boolean;
+  isTv?: boolean;
+  surfaceColor: string;
+  textPrimary: string;
+  textMuted: string;
+  borderColor: string;
+  primaryColor: string;
+  trackColor: string;
+  onPress?: () => void;
+  onPressIndex?: (index: number) => void;
 };
 
-const ArchivementItem: React.FC<Props> = ({item}) => {
-  const theme = useTheme();
-  const [loading, setLoading] = React.useState(true);
+const ArchivementItem: React.FC<Props> = React.memo(
+  ({
+    item,
+    index = 0,
+    isFocused = false,
+    isTv = false,
+    surfaceColor,
+    textPrimary,
+    textMuted,
+    borderColor,
+    primaryColor,
+    trackColor,
+    onPress,
+    onPressIndex,
+  }) => {
+    const [imgFailed, setImgFailed] = React.useState(false);
 
-  let progress = 0;
-  if (item.progressState === 'Achieved') {
-    progress = 1;
-  } else if (
-    item.progressState === 'InProgress' &&
-    item.progression &&
-    item.progression.requirements
-  ) {
-    progress =
-      item.progression.requirements[0].current /
-      item.progression.requirements[0].target;
-  }
+    const progress = getAchievementProgress(item);
+    const percent = Math.floor(progress * 100);
+    const isAchieved = item?.progressState === 'Achieved';
+    const score = getAchievementScore(item);
+    const imageUrl = item?.mediaAssets?.[0]?.url || '';
+    const thumbSize = isTv ? 72 : 62;
+    const showProgressBar = progress > 0;
 
-  const sorce = (item.rewards && item.rewards[0] && item.rewards[0].value) || 0;
+    const handlePress = React.useCallback(() => {
+      if (onPressIndex) {
+        onPressIndex(index);
+      } else if (onPress) {
+        onPress();
+      }
+    }, [onPressIndex, index, onPress]);
 
-  return (
-    <Pressable>
-      <View style={styles.card}>
-        {loading && (
-          <ActivityIndicator
-            style={styles.loadingIndicator}
-            size="large"
-            color={theme.colors.primary}
+    return (
+      <Pressable
+        focusable={true}
+        accessibilityRole="button"
+        accessibilityLabel={`${item?.name || ''}, ${percent}%`}
+        onPress={handlePress}
+        style={({pressed}) => [
+          styles.card,
+          {
+            backgroundColor: surfaceColor,
+            borderColor: isFocused ? primaryColor : borderColor,
+            borderWidth: isFocused ? 2 : StyleSheet.hairlineWidth,
+          },
+          isTv && styles.cardTv,
+          pressed && styles.cardPressed,
+        ]}>
+        {isAchieved && (
+          <View
+            style={[styles.achievedRail, {backgroundColor: primaryColor}]}
+            pointerEvents="none"
           />
         )}
-        {item.progressState !== 'Achieved' && (
-          <View style={styles.maskLock}>
-            <Ionicons name="lock-closed-outline" size={40} color={'#ffffff'} />
-          </View>
-        )}
 
-        <Image
-          source={{
-            uri: item.mediaAssets[0].url,
-          }}
-          resizeMode={'cover'}
-          onLoad={() => setLoading(false)}
-          style={styles.image}
-        />
-        <View style={styles.descriptionContainer}>
-          <Text style={styles.title} numberOfLines={2} ellipsizeMode="tail">
-            {item.name}
-          </Text>
-          <Text
-            style={styles.description}
-            numberOfLines={2}
-            ellipsizeMode="tail">
-            {item.description}
-          </Text>
-        </View>
-        <View style={styles.footer}>
-          {sorce > 0 && (
-            <View style={styles.score}>
-              <Icon source="alpha-g-circle-outline" color={'#fff'} size={15} />
-              <Text variant="labelSmall" style={{marginLeft: 5}}>
-                {sorce}
-              </Text>
+        <View
+          style={[
+            styles.thumbWrap,
+            {
+              width: thumbSize,
+              height: thumbSize,
+              backgroundColor: withAlpha(textMuted, 0.14),
+              borderColor,
+            },
+          ]}>
+          {imageUrl && !imgFailed ? (
+            <Image
+              source={{uri: imageUrl, cache: 'force-cache'}}
+              resizeMode="cover"
+              fadeDuration={0}
+              onError={() => setImgFailed(true)}
+              style={{
+                width: thumbSize,
+                height: thumbSize,
+                opacity: isAchieved ? 1 : 0.48,
+              }}
+            />
+          ) : (
+            <Icon
+              source="trophy-outline"
+              size={24}
+              color={isAchieved ? primaryColor : textMuted}
+            />
+          )}
+
+          {!isAchieved && (
+            <View style={styles.lockBadge} pointerEvents="none">
+              <Icon source="lock" size={13} color="#FFFFFF" />
             </View>
           )}
-          <View style={styles.percent}>
-            <Text variant="labelSmall">{Math.floor(progress * 100) + '%'}</Text>
+        </View>
+
+        <View style={styles.contentCol}>
+          <View style={styles.topRow}>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[
+                styles.title,
+                {color: isAchieved ? textPrimary : withAlpha(textPrimary, 0.85)},
+                isTv && styles.titleTv,
+              ]}>
+              {item?.name || ''}
+            </Text>
+            {score > 0 && (
+              <View style={styles.scoreWrap}>
+                <Icon
+                  source="alpha-g-circle-outline"
+                  color={isAchieved ? primaryColor : textMuted}
+                  size={15}
+                />
+                <Text
+                  style={[
+                    styles.scoreText,
+                    {color: isAchieved ? primaryColor : textMuted},
+                  ]}>
+                  {score}
+                </Text>
+              </View>
+            )}
           </View>
+
+          {item?.description ? (
+            <Text
+              numberOfLines={2}
+              ellipsizeMode="tail"
+              style={[styles.description, {color: textMuted}]}>
+              {item.description}
+            </Text>
+          ) : null}
+
+          {showProgressBar ? (
+            <View style={styles.progressRow}>
+              <View
+                style={[styles.progressTrack, {backgroundColor: trackColor}]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${percent}%`,
+                      backgroundColor: primaryColor,
+                    },
+                  ]}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.percentText,
+                  {color: isAchieved ? primaryColor : textMuted},
+                ]}>
+                {percent}%
+              </Text>
+            </View>
+          ) : (
+            <Text style={[styles.percentTextMuted, {color: textMuted}]}>
+              0%
+            </Text>
+          )}
         </View>
-        <View style={styles.progressBar}>
-          <ProgressBar progress={progress} />
-        </View>
-      </View>
-    </Pressable>
-  );
-};
+      </Pressable>
+    );
+  },
+);
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    borderColor: '#666666',
-    borderRadius: 10,
-    margin: 10,
-    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 15,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 12,
+    overflow: 'hidden',
   },
-  maskLock: {
-    borderRadius: 10,
+  cardTv: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  cardPressed: {
+    opacity: 0.86,
+  },
+  achievedRail: {
     position: 'absolute',
     left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    zIndex: 9,
-    flex: 1,
+    top: 10,
+    bottom: 10,
+    width: 3,
+    borderTopRightRadius: 3,
+    borderBottomRightRadius: 3,
+  },
+  thumbWrap: {
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  lockBadge: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  loadingIndicator: {
-    position: 'absolute',
-    zIndex: 1,
+  contentCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
   },
-  image: {
-    width: '100%',
-    height: 150,
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-  },
-  descriptionContainer: {
-    padding: 10,
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   title: {
     fontSize: 14,
-    fontWeight: 'bold',
+    fontWeight: '600',
+    flex: 1,
+  },
+  titleTv: {
+    fontSize: 16,
+  },
+  scoreWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 0,
+  },
+  scoreText: {
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   description: {
     fontSize: 12,
-    marginTop: 8,
+    lineHeight: 16,
   },
-  footer: {
-    display: 'flex',
-    justifyContent: 'space-between',
+  progressRow: {
     flexDirection: 'row',
-    paddingLeft: 10,
-    paddingRight: 10,
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
   },
-  score: {
-    flexDirection: 'row',
+  progressTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
   },
-  percent: {},
-  progressBar: {
-    paddingTop: 5,
-    paddingBottom: 10,
-    paddingLeft: 10,
-    paddingRight: 10,
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  percentText: {
+    fontSize: 11,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  percentTextMuted: {
+    fontSize: 11,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
+    marginTop: 1,
   },
 });
 
