@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -144,76 +143,6 @@ const getHeroImageFrame = (
   };
 };
 
-const FadeInHeroImage: React.FC<{
-  uri: string;
-  reduceMotion: boolean;
-  frameStyle: any;
-  onAspectRatio?: (uri: string, ratio: number) => void;
-  onComplete: (uri: string) => void;
-  onError: (uri: string) => void;
-}> = React.memo(({uri, reduceMotion, frameStyle, onAspectRatio, onComplete, onError}) => {
-  const opacity = React.useRef(new Animated.Value(0)).current;
-  const startedRef = React.useRef(false);
-  const unmountedRef = React.useRef(false);
-  const animRef = React.useRef<Animated.CompositeAnimation | null>(null);
-
-  React.useEffect(() => {
-    unmountedRef.current = false;
-    return () => {
-      unmountedRef.current = true;
-      animRef.current?.stop();
-    };
-  }, []);
-
-  const handleLoad = React.useCallback(
-    (e: any) => {
-      const src = e?.nativeEvent?.source;
-      if (src?.width > 0 && src?.height > 0 && onAspectRatio) {
-        onAspectRatio(uri, src.width / src.height);
-      }
-      if (startedRef.current || unmountedRef.current) {
-        return;
-      }
-      startedRef.current = true;
-      if (reduceMotion) {
-        opacity.setValue(1);
-        onComplete(uri);
-        return;
-      }
-      const anim = Animated.timing(opacity, {
-        toValue: 1,
-        duration: 360,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      });
-      animRef.current = anim;
-      anim.start(({finished}) => {
-        if (finished && !unmountedRef.current) {
-          onComplete(uri);
-        }
-      });
-    },
-    [uri, reduceMotion, opacity, onAspectRatio, onComplete],
-  );
-
-  const handleError = React.useCallback(() => {
-    animRef.current?.stop();
-    onError(uri);
-  }, [uri, onError]);
-
-  return (
-    <Animated.Image
-      source={{uri, cache: 'force-cache'}}
-      style={[frameStyle || styles.heroImage, {opacity}]}
-      resizeMode="cover"
-      resizeMethod="resize"
-      fadeDuration={0}
-      onLoad={handleLoad}
-      onError={handleError}
-    />
-  );
-});
-
 const getStoreProductId = (item: any): string =>
   String(item?.productId || item?.ProductId || item?.StoreId || '').trim();
 
@@ -350,9 +279,24 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       : null) ||
     fallbackArtUrl;
 
-  const [displayedArtUrl, setDisplayedArtUrl] = React.useState<string | null>(
-    artUrl,
+  // Double-buffered image slots so the visible image never unmounts or swaps URI (zero blink)
+  const [slotUris, setSlotUris] = React.useState<[string | null, string | null]>(
+    () => [artUrl, null],
   );
+  const slotUrisRef = React.useRef<[string | null, string | null]>([
+    artUrl,
+    null,
+  ]);
+  const [frontSlot, setFrontSlot] = React.useState<0 | 1>(0);
+  const frontSlotRef = React.useRef<0 | 1>(0);
+  frontSlotRef.current = frontSlot;
+  const slotOpacities = React.useRef<[Animated.Value, Animated.Value]>([
+    new Animated.Value(artUrl ? 1 : 0),
+    new Animated.Value(0),
+  ]).current;
+  const fadeAnimRef = React.useRef<Animated.CompositeAnimation | null>(null);
+  const pendingLoadRef = React.useRef<{slot: 0 | 1; uri: string} | null>(null);
+
   const [failedArtUrls, setFailedArtUrls] = React.useState<Record<string, boolean>>(
     {},
   );
@@ -386,14 +330,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
     }
   }, []);
 
-  const handleIncomingComplete = React.useCallback((uri: string) => {
-    if (uri !== latestArtUrlRef.current) {
-      return;
-    }
-    setDisplayedArtUrl(uri);
-  }, []);
-
-  const handleIncomingError = React.useCallback((uri: string) => {
+  const handleSlotError = React.useCallback((uri: string) => {
     setFailedArtUrls(prev => (prev[uri] ? prev : {...prev, [uri]: true}));
     setFetchedScreenshot(prev => (prev?.url === uri ? null : prev));
   }, []);
@@ -409,26 +346,94 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       .catch(() => {});
     return () => {
       mounted = false;
+      fadeAnimRef.current?.stop();
     };
   }, []);
 
+  const startFadeToSlot = React.useCallback(
+    (slot: 0 | 1, uri: string) => {
+      const prevFront: 0 | 1 = slot === 0 ? 1 : 0;
+      fadeAnimRef.current?.stop();
+      if (reduceMotionRef.current) {
+        slotOpacities[slot].setValue(1);
+        slotOpacities[prevFront].setValue(0);
+        frontSlotRef.current = slot;
+        setFrontSlot(slot);
+        return;
+      }
+      const anim = Animated.timing(slotOpacities[slot], {
+        toValue: 1,
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      });
+      fadeAnimRef.current = anim;
+      anim.start(({finished}) => {
+        if (finished && uri === latestArtUrlRef.current) {
+          slotOpacities[prevFront].setValue(0);
+          frontSlotRef.current = slot;
+          setFrontSlot(slot);
+        }
+      });
+    },
+    [slotOpacities],
+  );
+
   React.useEffect(() => {
-    if (!artUrl) {
-      setDisplayedArtUrl(null);
+    if (!artUrl || failedArtUrls[artUrl]) {
       return;
     }
-    if (!displayedArtUrl) {
-      setDisplayedArtUrl(artUrl);
+    const curFront = frontSlotRef.current;
+    const curFrontUri = slotUrisRef.current[curFront];
+    if (curFrontUri === artUrl) {
+      return;
     }
-  }, [artUrl, displayedArtUrl]);
+    if (!curFrontUri) {
+      slotOpacities[curFront].setValue(1);
+      const next: [string | null, string | null] =
+        curFront === 0
+          ? [artUrl, slotUrisRef.current[1]]
+          : [slotUrisRef.current[0], artUrl];
+      slotUrisRef.current = next;
+      setSlotUris(next);
+      return;
+    }
+    const backSlot: 0 | 1 = curFront === 0 ? 1 : 0;
+    fadeAnimRef.current?.stop();
+    slotOpacities[backSlot].setValue(0);
+    // If backSlot already holds this exact URI, its bitmap is still decoded — crossfade immediately
+    if (slotUrisRef.current[backSlot] === artUrl) {
+      pendingLoadRef.current = null;
+      startFadeToSlot(backSlot, artUrl);
+      return;
+    }
+    pendingLoadRef.current = {slot: backSlot, uri: artUrl};
+    const next: [string | null, string | null] =
+      backSlot === 0
+        ? [artUrl, slotUrisRef.current[1]]
+        : [slotUrisRef.current[0], artUrl];
+    slotUrisRef.current = next;
+    setSlotUris(next);
+  }, [artUrl, failedArtUrls, slotOpacities, startFadeToSlot]);
 
-  const incomingArtUrl =
-    artUrl &&
-    displayedArtUrl &&
-    artUrl !== displayedArtUrl &&
-    !failedArtUrls[artUrl]
-      ? artUrl
-      : null;
+  const handleSlotLoad = React.useCallback(
+    (slot: 0 | 1, uri: string, e: any) => {
+      const src = e?.nativeEvent?.source;
+      if (src?.width > 0 && src?.height > 0 && uri) {
+        handleAspectRatio(uri, src.width / src.height);
+      }
+      const pending = pendingLoadRef.current;
+      if (!pending || pending.slot !== slot || pending.uri !== uri) {
+        return;
+      }
+      if (uri !== latestArtUrlRef.current) {
+        return;
+      }
+      pendingLoadRef.current = null;
+      startFadeToSlot(slot, uri);
+    },
+    [handleAspectRatio, startFadeToSlot],
+  );
 
   React.useEffect(() => {
     const itemChanged = Boolean(
@@ -452,6 +457,25 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       useNativeDriver: true,
     }).start();
   }, [activeItemId, contentAnim]);
+
+  const slot0FrameStyle = React.useMemo(
+    () =>
+      getHeroImageFrame(
+        containerSize.width,
+        containerSize.height,
+        (slotUris[0] && aspectMap[slotUris[0]]) || DEFAULT_HERO_ASPECT,
+      ),
+    [containerSize.width, containerSize.height, slotUris, aspectMap],
+  );
+  const slot1FrameStyle = React.useMemo(
+    () =>
+      getHeroImageFrame(
+        containerSize.width,
+        containerSize.height,
+        (slotUris[1] && aspectMap[slotUris[1]]) || DEFAULT_HERO_ASPECT,
+      ),
+    [containerSize.width, containerSize.height, slotUris, aspectMap],
+  );
 
   if (!activeItem) {
     return null;
@@ -478,25 +502,6 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   const starred = isStarred(activeItem);
   const baseBg = isLight ? '#F1F3F6' : CLOUD_PALETTE.bg;
 
-  const displayedFrameStyle = React.useMemo(
-    () =>
-      getHeroImageFrame(
-        containerSize.width,
-        containerSize.height,
-        (displayedArtUrl && aspectMap[displayedArtUrl]) || DEFAULT_HERO_ASPECT,
-      ),
-    [containerSize.width, containerSize.height, displayedArtUrl, aspectMap],
-  );
-  const incomingFrameStyle = React.useMemo(
-    () =>
-      getHeroImageFrame(
-        containerSize.width,
-        containerSize.height,
-        (incomingArtUrl && aspectMap[incomingArtUrl]) || DEFAULT_HERO_ASPECT,
-      ),
-    [containerSize.width, containerSize.height, incomingArtUrl, aspectMap],
-  );
-
   return (
     <View
       onLayout={handleContainerLayout}
@@ -507,32 +512,33 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           backgroundColor: baseBg,
         },
       ]}>
-      {displayedArtUrl ? (
-        <Image
-          source={{uri: displayedArtUrl, cache: 'force-cache'}}
-          style={displayedFrameStyle || styles.heroImage}
-          resizeMode="cover"
-          resizeMethod="resize"
-          fadeDuration={0}
-          onLoad={e => {
-            const src = e?.nativeEvent?.source;
-            if (src?.width > 0 && src?.height > 0 && displayedArtUrl) {
-              handleAspectRatio(displayedArtUrl, src.width / src.height);
-            }
-          }}
-        />
-      ) : null}
-      {incomingArtUrl && incomingArtUrl !== displayedArtUrl ? (
-        <FadeInHeroImage
-          key={incomingArtUrl}
-          uri={incomingArtUrl}
-          reduceMotion={reduceMotionRef.current}
-          frameStyle={incomingFrameStyle}
-          onAspectRatio={handleAspectRatio}
-          onComplete={handleIncomingComplete}
-          onError={handleIncomingError}
-        />
-      ) : null}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {([0, 1] as const).map(slot => {
+          const uri = slotUris[slot];
+          if (!uri) {
+            return null;
+          }
+          const frameStyle = slot === 0 ? slot0FrameStyle : slot1FrameStyle;
+          return (
+            <Animated.Image
+              key={`hero_slot_${slot}`}
+              source={{uri, cache: 'force-cache'}}
+              style={[
+                frameStyle || styles.heroImage,
+                {
+                  opacity: slotOpacities[slot],
+                  zIndex: slot === frontSlot ? 1 : 2,
+                },
+              ]}
+              resizeMode="cover"
+              resizeMethod="resize"
+              fadeDuration={0}
+              onLoad={e => handleSlotLoad(slot, uri, e)}
+              onError={() => handleSlotError(uri)}
+            />
+          );
+        })}
+      </View>
 
       {/* Full-width cinematic gradients: keep center & right artwork vibrant while fading cleanly behind text */}
       <Svg

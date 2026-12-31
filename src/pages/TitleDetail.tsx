@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  BackHandler,
   Image,
   NativeModules,
   Platform,
@@ -41,6 +42,7 @@ import {
   StoreEnrichedMedia,
   extractTitleMedia,
   fetchStoreMedia,
+  normalizeImageUrl,
 } from '../components/TitleDetail/titleDetailMedia';
 import WebApi from '../web';
 import {getSettings} from '../store/settingStore';
@@ -52,7 +54,7 @@ import {
   saveTitleShortcutSnapshot,
 } from '../store/shortcutStore';
 import {
-  useGamepadConnectedState,
+  useGamepadActiveState,
   useGamepadNavigation,
 } from '../utils/useGamepadNavigation';
 import {debugFactory} from '../utils/debug';
@@ -228,6 +230,7 @@ function TitleDetail({navigation, route}: any) {
   const theme = useTheme();
   const isLight = !theme.dark;
   const primaryColor = theme.colors.primary || PALETTE.greenPrimary;
+  const onPrimaryColor = theme.colors.onPrimary || '#FFFFFF';
   const ui = React.useMemo(
     () =>
       isLight
@@ -269,7 +272,9 @@ function TitleDetail({navigation, route}: any) {
     null,
   );
   const [startingGame, setStartingGame] = React.useState(false);
-  const [descExpanded, setDescExpanded] = React.useState(false);
+  const [showDescModal, setShowDescModal] = React.useState(false);
+  const descScrollRef = React.useRef<ScrollView>(null);
+  const descScrollYRef = React.useRef(0);
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const [publisherLogoFailed, setPublisherLogoFailed] = React.useState(false);
   const [storeMedia, setStoreMedia] = React.useState<StoreEnrichedMedia | null>(
@@ -278,21 +283,15 @@ function TitleDetail({navigation, route}: any) {
 
   const [showUsbWarnModal, setShowUsbWarnShowModal] = React.useState(false);
   const [focusedBtn, setFocusedBtn] = React.useState<
-    'back' | 'start' | 'star' | 'shortcut' | 'buy' | 'screenshots'
+    'back' | 'description' | 'start' | 'star' | 'shortcut' | 'buy' | 'screenshots'
   >('start');
   const [focusedScreenshotIdx, setFocusedScreenshotIdx] = React.useState(0);
   const [openScreenshotReq, setOpenScreenshotReq] = React.useState<{
     index: number;
     token: number;
   } | null>(null);
-  const hasGamepadConnected = useGamepadConnectedState();
-  const [gamepadFocusVisible, setGamepadFocusVisible] = React.useState(false);
-
-  React.useEffect(() => {
-    if (hasGamepadConnected) {
-      setGamepadFocusVisible(true);
-    }
-  }, [hasGamepadConnected]);
+  const [isGamepadActive] = useGamepadActiveState();
+  const gamepadFocusVisible = isGamepadActive || Platform.isTV;
   const scrollViewRef = React.useRef<ScrollView>(null);
   const screenshotsOffsetRef = React.useRef(0);
   const [showStoreModal, setShowStoreModal] = React.useState(false);
@@ -387,7 +386,11 @@ function TitleDetail({navigation, route}: any) {
       setTitleItem(null);
       setShortcutLoadFailed(true);
     }
-    setDescExpanded(false);
+    setShowDescModal(false);
+    descScrollYRef.current = 0;
+    setFocusedBtn('start');
+    setFocusedScreenshotIdx(0);
+    setOpenScreenshotReq(null);
 
     const _settings = getSettings();
     setSettings(_settings);
@@ -471,6 +474,32 @@ function TitleDetail({navigation, route}: any) {
     }
   }, [storeCanGoBack]);
 
+  React.useEffect(() => {
+    if (!showDescModal) {
+      return;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowDescModal(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [showDescModal]);
+
+  React.useEffect(() => {
+    if (!showStoreModal) {
+      return;
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showPurchaseNotice) {
+        setShowPurchaseNotice(false);
+        return true;
+      }
+      handleStoreBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [showStoreModal, showPurchaseNotice, handleStoreBack]);
+
   const accountTier = React.useMemo(() => {
     if (route.params?.accountTier) {
       return normalizeCloudTier(route.params.accountTier);
@@ -545,10 +574,7 @@ function TitleDetail({navigation, route}: any) {
       routeName = 'Stream';
     }
 
-    let postUrl = '';
-    if (titleItem.Image_Poster && titleItem.Image_Poster.URL) {
-      postUrl = `https:${titleItem.Image_Poster.URL}`;
-    }
+    const postUrl = normalizeImageUrl(titleItem.Image_Poster?.URL) || '';
 
     const gameTitle =
       titleItem?.ProductTitle ||
@@ -629,6 +655,27 @@ function TitleDetail({navigation, route}: any) {
   }, [isNotOwned, canAddTitleShortcut]);
 
   useGamepadNavigation({
+    enabled: isScreenFocused && showDescModal,
+    priority: 25,
+    onUp: () => {
+      const nextY = Math.max(0, descScrollYRef.current - 120);
+      descScrollYRef.current = nextY;
+      descScrollRef.current?.scrollTo({y: nextY, animated: !reduceMotion});
+    },
+    onDown: () => {
+      const nextY = descScrollYRef.current + 120;
+      descScrollYRef.current = nextY;
+      descScrollRef.current?.scrollTo({y: nextY, animated: !reduceMotion});
+    },
+    onSelect: () => {
+      setShowDescModal(false);
+    },
+    onBack: () => {
+      setShowDescModal(false);
+    },
+  });
+
+  useGamepadNavigation({
     enabled: isScreenFocused && showUsbWarnModal,
     priority: 20,
     onSelect: () => {
@@ -641,7 +688,8 @@ function TitleDetail({navigation, route}: any) {
   });
 
   useGamepadNavigation({
-    enabled: isScreenFocused && !showUsbWarnModal && !!titleItem,
+    enabled:
+      isScreenFocused && !showUsbWarnModal && !showDescModal && !!titleItem,
     priority: 10,
     onLeft: () => {
       if (showStoreModal) {
@@ -650,7 +698,9 @@ function TitleDetail({navigation, route}: any) {
         );
         return;
       }
-      setGamepadFocusVisible(true);
+      if (focusedBtn === 'description') {
+        return;
+      }
       if (focusedBtn === 'screenshots') {
         setFocusedScreenshotIdx(prev => Math.max(0, prev - 1));
         return;
@@ -670,7 +720,9 @@ function TitleDetail({navigation, route}: any) {
         );
         return;
       }
-      setGamepadFocusVisible(true);
+      if (focusedBtn === 'description') {
+        return;
+      }
       if (focusedBtn === 'screenshots') {
         setFocusedScreenshotIdx(prev =>
           Math.min(Math.max(0, screenshots.length - 1), prev + 1),
@@ -692,14 +744,18 @@ function TitleDetail({navigation, route}: any) {
         );
         return;
       }
-      setGamepadFocusVisible(true);
       if (focusedBtn === 'screenshots') {
         setFocusedBtn('start');
         scrollViewRef.current?.scrollTo({y: 0, animated: !reduceMotion});
         return;
       }
-      if (focusedBtn !== 'back') {
+      if (focusedBtn === 'description') {
         setFocusedBtn('back');
+        scrollViewRef.current?.scrollTo({y: 0, animated: !reduceMotion});
+        return;
+      }
+      if (focusedBtn !== 'back') {
+        setFocusedBtn(description ? 'description' : 'back');
         scrollViewRef.current?.scrollTo({y: 0, animated: !reduceMotion});
       }
     },
@@ -710,8 +766,11 @@ function TitleDetail({navigation, route}: any) {
         );
         return;
       }
-      setGamepadFocusVisible(true);
       if (focusedBtn === 'back') {
+        setFocusedBtn(description ? 'description' : 'start');
+        return;
+      }
+      if (focusedBtn === 'description') {
         setFocusedBtn('start');
         return;
       }
@@ -743,7 +802,10 @@ function TitleDetail({navigation, route}: any) {
         );
         return;
       }
-      if (focusedBtn === 'start') {
+      if (focusedBtn === 'description' && description) {
+        descScrollYRef.current = 0;
+        setShowDescModal(true);
+      } else if (focusedBtn === 'start') {
         handleStartGame();
       } else if (focusedBtn === 'star') {
         handleToggleStar();
@@ -845,11 +907,10 @@ function TitleDetail({navigation, route}: any) {
     }
 
     const titleName = titleItem.ProductTitle || productId;
-    const iconUrl = titleItem.Image_Tile?.URL
-      ? `https:${titleItem.Image_Tile.URL}`
-      : titleItem.Image_Poster?.URL
-      ? `https:${titleItem.Image_Poster.URL}`
-      : '';
+    const iconUrl =
+      normalizeImageUrl(titleItem.Image_Tile?.URL) ||
+      normalizeImageUrl(titleItem.Image_Poster?.URL) ||
+      '';
 
     saveTitleShortcutSnapshot(titleItem);
 
@@ -938,6 +999,74 @@ function TitleDetail({navigation, route}: any) {
   const statusBarHeight =
     Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0;
 
+  const renderDescriptionModal = () => {
+    if (!showDescModal || !description) {
+      return null;
+    }
+    const modalWidth = isLandscape
+      ? Math.min(560, screenWidth - 48)
+      : Math.min(360, screenWidth - 32);
+    const maxModalHeight = Math.max(220, screenHeight - 48);
+    return (
+      <Portal>
+        <Modal
+          visible={showDescModal}
+          onDismiss={() => setShowDescModal(false)}
+          contentContainerStyle={[
+            styles.descModalContainer,
+            {
+              width: modalWidth,
+              maxHeight: maxModalHeight,
+              backgroundColor: ui.bgSecondary,
+              borderColor: ui.border,
+            },
+          ]}>
+          <View
+            style={[styles.descModalHeader, {borderBottomColor: ui.border}]}>
+            <Text
+              numberOfLines={1}
+              style={[styles.descModalTitle, {color: ui.textPrimary}]}>
+              {titleItem?.ProductTitle || t('Game details', {defaultValue: 'About this game'})}
+            </Text>
+            {!gamepadFocusVisible && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('Close')}
+                onPress={() => setShowDescModal(false)}
+                hitSlop={8}
+                style={({pressed}) => [
+                  styles.descModalCloseBtn,
+                  pressed && styles.btnPressed,
+                ]}>
+                <Icon source="close" size={20} color={ui.textSecondary} />
+              </Pressable>
+            )}
+          </View>
+          <ScrollView
+            ref={descScrollRef}
+            showsVerticalScrollIndicator={true}
+            onScroll={e => {
+              descScrollYRef.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
+            contentContainerStyle={styles.descModalBody}>
+            <Text style={[styles.descModalText, {color: ui.textPrimary}]}>
+              {description}
+            </Text>
+          </ScrollView>
+          {gamepadFocusVisible && (
+            <View
+              style={[styles.descModalFooter, {borderTopColor: ui.border}]}>
+              <Text style={[styles.descModalHint, {color: ui.textSecondary}]}>
+                {`D-pad ${t('Scroll', {defaultValue: 'Scroll'})}  ·  B ${t('Close')}`}
+              </Text>
+            </View>
+          )}
+        </Modal>
+      </Portal>
+    );
+  };
+
   const renderUsbWarningModal = () => {
     if (!showUsbWarnModal) {
       return null;
@@ -948,15 +1077,19 @@ function TitleDetail({navigation, route}: any) {
           visible={showUsbWarnModal}
           onDismiss={() => setShowUsbWarnShowModal(false)}
           contentContainerStyle={styles.usbModalContainer}>
-          <Card style={styles.usbModalCard}>
+          <Card
+            style={[
+              styles.usbModalCard,
+              {backgroundColor: ui.bgSecondary, borderColor: ui.border},
+            ]}>
             <Card.Content style={styles.usbModalContent}>
-              <Text style={styles.usbModalText}>
+              <Text style={[styles.usbModalText, {color: ui.textPrimary}]}>
                 TIPS1:{' '}
                 {t(
                   'It has been detected that you are using the wired connection mode with the Overwrite Android driver. If the USB connection is disconnected during the game, please exit the game and reconnect the controller; otherwise, the controller buttons will become unresponsive',
                 )}
               </Text>
-              <Text style={styles.usbModalText}>
+              <Text style={[styles.usbModalText, {color: ui.textPrimary}]}>
                 TIPS2:{' '}
                 {t(
                   'If you are using an Xbox One/S/X controller and encounter unresponsive buttons when entering the game, please press the home button on the controller first',
@@ -965,7 +1098,7 @@ function TitleDetail({navigation, route}: any) {
               <Button
                 mode="contained"
                 buttonColor={primaryColor}
-                textColor="#07130B"
+                textColor={onPrimaryColor}
                 onPress={() => {
                   setShowUsbWarnShowModal(false);
                   handleNavigateStream();
@@ -988,35 +1121,35 @@ function TitleDetail({navigation, route}: any) {
         style={[
           styles.storeModalOverlay,
           {
-            backgroundColor: PALETTE.bg,
+            backgroundColor: ui.bg,
             paddingTop: statusBarHeight,
           },
         ]}>
         <StatusBar
-          barStyle="light-content"
+          barStyle={isLight ? 'dark-content' : 'light-content'}
           backgroundColor="transparent"
           translucent={true}
         />
         <View
           style={[
             styles.storeModalHeader,
-            {borderBottomColor: PALETTE.border},
+            {borderBottomColor: ui.border},
           ]}>
           <IconButton
             icon="arrow-left"
-            iconColor={PALETTE.textPrimary}
+            iconColor={ui.textPrimary}
             size={24}
             onPress={handleStoreBack}
           />
           <Text
             variant="titleMedium"
             numberOfLines={1}
-            style={styles.storeModalTitle}>
+            style={[styles.storeModalTitle, {color: ui.textPrimary}]}>
             {titleItem?.ProductTitle || t('Get game')}
           </Text>
           <IconButton
             icon="close"
-            iconColor={PALETTE.textPrimary}
+            iconColor={ui.textPrimary}
             size={24}
             onPress={() => setShowStoreModal(false)}
           />
@@ -1046,10 +1179,14 @@ function TitleDetail({navigation, route}: any) {
         />
         {showPurchaseNotice && (
           <View style={styles.purchaseNoticeOverlay}>
-            <Card style={styles.purchaseNoticeCard}>
+            <Card
+              style={[
+                styles.purchaseNoticeCard,
+                {backgroundColor: ui.bgSecondary},
+              ]}>
               <Card.Title
                 title={t('PurchaseNoticeTitle')}
-                titleStyle={{fontWeight: 'bold', color: PALETTE.textPrimary}}
+                titleStyle={{fontWeight: 'bold', color: ui.textPrimary}}
                 left={(props: any) => (
                   <IconButton
                     {...props}
@@ -1059,7 +1196,9 @@ function TitleDetail({navigation, route}: any) {
                 )}
               />
               <Card.Content>
-                <Text variant="bodyMedium" style={styles.purchaseNoticeText}>
+                <Text
+                  variant="bodyMedium"
+                  style={[styles.purchaseNoticeText, {color: ui.textSecondary}]}>
                   {t('PurchaseNoticeDesc')}
                 </Text>
               </Card.Content>
@@ -1067,7 +1206,7 @@ function TitleDetail({navigation, route}: any) {
                 <Button
                   mode="contained"
                   buttonColor={primaryColor}
-                  textColor="#07130B"
+                  textColor={onPrimaryColor}
                   onPress={() => setShowPurchaseNotice(false)}>
                   {t('Close')}
                 </Button>
@@ -1331,21 +1470,30 @@ function TitleDetail({navigation, route}: any) {
 
       {!!description && (
         <Pressable
-          onPress={() => setDescExpanded(prev => !prev)}
+          focusable={true}
+          onPress={() => {
+            descScrollYRef.current = 0;
+            setShowDescModal(true);
+          }}
           accessibilityRole="button"
-          style={styles.descriptionWrap}>
+          style={({pressed, focused}: any) => [
+            styles.descriptionWrap,
+            (focused || (gamepadFocusVisible && focusedBtn === 'description')) && [
+              styles.descriptionWrapFocused,
+              {
+                borderColor: primaryColor,
+                backgroundColor: hexToRgba(primaryColor, isLight ? 0.08 : 0.14),
+              },
+            ],
+            pressed && styles.btnPressed,
+          ]}>
           <Text
             numberOfLines={
-              descExpanded
-                ? undefined
-                : isCompactHeight
-                ? 2
-                : isLandscape
-                ? 3
-                : 4
+              isCompactHeight ? 2 : isLandscape ? 3 : 4
             }
             style={[
               styles.descriptionText,
+              {color: ui.textSecondary},
               compact && styles.descriptionCompact,
             ]}>
             {description}
@@ -1660,7 +1808,11 @@ function TitleDetail({navigation, route}: any) {
           <Image
             source={{uri: heroUrl, cache: 'force-cache'}}
             resizeMode="cover"
-            blurRadius={Platform.OS === 'android' ? 14 : 22}
+            resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
+            fadeDuration={0}
+            blurRadius={
+              Platform.isTV ? 4 : Platform.OS === 'android' ? 10 : 22
+            }
             style={[styles.backdropImage, {opacity: ui.backdropOpacity}]}
           />
           <Svg
@@ -1695,6 +1847,7 @@ function TitleDetail({navigation, route}: any) {
       />
 
       {renderUsbWarningModal()}
+      {renderDescriptionModal()}
 
       {shortcutLoadFailed && (
         <View style={styles.errorWrap}>
@@ -1945,7 +2098,61 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   descriptionWrap: {
-    marginTop: 10,
+    marginTop: 6,
+    marginHorizontal: -8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  descriptionWrapFocused: {
+    borderWidth: 1.5,
+  },
+  descModalContainer: {
+    alignSelf: 'center',
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  descModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  descModalTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  descModalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  descModalBody: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  descModalText: {
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  descModalFooter: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    alignItems: 'flex-end',
+  },
+  descModalHint: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   descriptionText: {
     color: PALETTE.textSecondary,

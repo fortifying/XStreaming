@@ -406,74 +406,29 @@ const SessionReportModal: React.FC<SessionReportModalProps> = ({
               </Text>
             </Pressable>
 
-            <View style={styles.footerRight}>
-              {showHints && isWideScreen && (
-                <View style={styles.hintsRow}>
-                  <View style={styles.hintItem}>
-                    <View
-                      style={[
-                        styles.hintBadge,
-                        {backgroundColor: isLight ? '#181B22' : '#F5F5F5'},
-                      ]}>
-                      <Text
-                        style={[
-                          styles.hintBadgeText,
-                          {color: isLight ? '#FFFFFF' : '#0E1117'},
-                        ]}>
-                        A
-                      </Text>
-                    </View>
-                    <Text style={[styles.hintLabel, {color: textMuted}]}>
-                      {focusedBtn === 'checkbox'
-                        ? t('Toggle', {defaultValue: 'Toggle'})
-                        : t('Done')}
-                    </Text>
-                  </View>
-                  <View style={styles.hintItem}>
-                    <View
-                      style={[
-                        styles.hintBadge,
-                        {backgroundColor: isLight ? '#181B22' : '#F5F5F5'},
-                      ]}>
-                      <Text
-                        style={[
-                          styles.hintBadgeText,
-                          {color: isLight ? '#FFFFFF' : '#0E1117'},
-                        ]}>
-                        B
-                      </Text>
-                    </View>
-                    <Text style={[styles.hintLabel, {color: textMuted}]}>
-                      {t('Close')}
-                    </Text>
-                  </View>
-                </View>
-              )}
-
-              <Pressable
-                focusable={true}
-                accessibilityRole="button"
-                onPress={() => onDone(dontShowAgain)}
-                style={({pressed}) => [
-                  styles.doneButton,
-                  {
-                    backgroundColor: primaryColor,
-                    borderColor:
-                      showHints && focusedBtn === 'done'
-                        ? isLight
-                          ? '#111827'
-                          : '#FFFFFF'
-                        : 'transparent',
-                  },
-                  pressed && styles.pressed,
-                ]}>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.doneButtonText, {color: onPrimary}]}>
-                  {t('Done')}
-                </Text>
-              </Pressable>
-            </View>
+            <Pressable
+              focusable={true}
+              accessibilityRole="button"
+              onPress={() => onDone(dontShowAgain)}
+              style={({pressed}) => [
+                styles.doneButton,
+                {
+                  backgroundColor: primaryColor,
+                  borderColor:
+                    showHints && focusedBtn === 'done'
+                      ? isLight
+                        ? '#111827'
+                        : '#FFFFFF'
+                      : 'transparent',
+                },
+                pressed && styles.pressed,
+              ]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.doneButtonText, {color: onPrimary}]}>
+                {t('Done')}
+              </Text>
+            </Pressable>
           </View>
         </ScrollView>
       </Modal>
@@ -632,38 +587,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     lineHeight: 15,
   },
-  footerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flexShrink: 0,
-  },
-  hintsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  hintItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  hintBadge: {
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hintBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    includeFontPadding: false,
-  },
-  hintLabel: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
   doneButton: {
     height: 34,
     minWidth: 78,
@@ -672,6 +595,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 14,
+    flexShrink: 0,
   },
   doneButtonText: {
     fontSize: 13,

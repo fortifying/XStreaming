@@ -2247,6 +2247,13 @@ function CloudScreen({ navigation, route }: any) {
     scrollLeft: number;
     isShowAllCard: boolean;
   } | null>(null);
+  const restoreScrollTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>(
+    [],
+  );
+  const clearRestoreScrollTimers = React.useCallback(() => {
+    restoreScrollTimersRef.current.forEach(timer => clearTimeout(timer));
+    restoreScrollTimersRef.current = [];
+  }, []);
   const [focusedSection, setFocusedSection] = React.useState<string>('recent');
   const [focusedIndex, setFocusedIndex] = React.useState<number>(0);
   const [focusedHeroAction, setFocusedHeroAction] = React.useState<
@@ -2406,21 +2413,14 @@ function CloudScreen({ navigation, route }: any) {
 
   const handleShowAll = React.useCallback(
     (categoryKey: any) => {
+      clearRestoreScrollTimers();
       if (filterCategory === 'all') {
-        const targetSec = availableSections.find(
-          s => s.categoryKey === categoryKey,
-        );
-        const isCurrentSec = targetSec && focusedSection === targetSec.id;
-
-        const savedSection = isCurrentSec
-          ? focusedSection
-          : targetSec
-            ? targetSec.id
-            : focusedSection !== 'header' && focusedSection !== 'grid'
-              ? focusedSection
-              : 'recent';
-
-        const savedIndex = isCurrentSec ? focusedIndex : 0;
+        const isTopOrHeader =
+          focusedSection === 'header' || focusedSection === 'hero';
+        const savedSection = isTopOrHeader
+          ? availableSections[0]?.id || 'recent'
+          : focusedSection;
+        const savedIndex = isTopOrHeader ? 0 : focusedIndex;
         const curSec = availableSections.find(s => s.id === savedSection);
         const isShowAllCard = !!(
           curSec &&
@@ -2428,16 +2428,13 @@ function CloudScreen({ navigation, route }: any) {
           savedIndex === curSec.data.length
         );
 
-        const curSecIdx = availableSections.findIndex(
-          s => s.id === savedSection,
-        );
-        const verticalOffset =
-          currentScrollOffsetRef.current > 0
-            ? currentScrollOffsetRef.current
-            : curSecIdx >= 0
-              ? curSecIdx * secHeight
-              : 0;
-        const scrollLeft = carouselScrollLeftMap.current[savedSection] || 0;
+        const verticalOffset = isTopOrHeader
+          ? 0
+          : Math.max(0, currentScrollOffsetRef.current || 0);
+        const scrollLeft =
+          savedSection !== 'grid'
+            ? carouselScrollLeftMap.current[savedSection] || 0
+            : 0;
 
         lastCarouselFocusRef.current = {
           section: savedSection,
@@ -2450,18 +2447,23 @@ function CloudScreen({ navigation, route }: any) {
 
       setFilterCategory(categoryKey);
       setCurrentPage(1);
-      scrollToTop();
+      currentScrollOffsetRef.current = 0;
+      flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+      requestAnimationFrame(() => {
+        flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
+      });
     },
     [
       availableSections,
+      clearRestoreScrollTimers,
       filterCategory,
       focusedIndex,
       focusedSection,
-      secHeight,
     ],
   );
 
   const handleBackToHome = React.useCallback(() => {
+    clearRestoreScrollTimers();
     const saved = lastCarouselFocusRef.current;
     lastCarouselFocusRef.current = null;
 
@@ -2474,6 +2476,7 @@ function CloudScreen({ navigation, route }: any) {
 
       const restoreScroll = () => {
         if (typeof saved.verticalOffset === 'number') {
+          currentScrollOffsetRef.current = saved.verticalOffset;
           flatListRef.current?.scrollToOffset?.({
             offset: saved.verticalOffset,
             animated: false,
@@ -2490,7 +2493,10 @@ function CloudScreen({ navigation, route }: any) {
             const leftOffset =
               (saved.scrollLeft ||
                 Math.max(0, saved.index - visibleCardsCount + 1)) *
-              (horizontalCardWidth + 10);
+              (horizontalCardWidth + GAP);
+            carouselScrollLeftMap.current[saved.section] =
+              saved.scrollLeft ||
+              Math.max(0, saved.index - visibleCardsCount + 1);
             try {
               secRef.scrollToOffset?.({
                 offset: leftOffset,
@@ -2501,15 +2507,23 @@ function CloudScreen({ navigation, route }: any) {
         }
       };
 
-      setTimeout(restoreScroll, 40);
-      setTimeout(restoreScroll, 160);
-      setTimeout(restoreScroll, 300);
+      restoreScrollTimersRef.current = [
+        setTimeout(restoreScroll, 40),
+        setTimeout(restoreScroll, 160),
+      ];
     } else {
-      scrollToTop();
+      currentScrollOffsetRef.current = 0;
+      flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
       setFocusedSection(availableSections[0]?.id || 'recent');
       setFocusedIndex(0);
     }
-  }, [availableSections, horizontalCardWidth, visibleCardsCount]);
+  }, [
+    availableSections,
+    clearRestoreScrollTimers,
+    GAP,
+    horizontalCardWidth,
+    visibleCardsCount,
+  ]);
 
   // Hardware and gesture back button handling for category view (only when Cloud is focused)
   React.useEffect(() => {
@@ -2624,7 +2638,7 @@ function CloudScreen({ navigation, route }: any) {
           );
           return prevId === nextId ? prev : nextItem;
         });
-      }, 45);
+      }, Platform.isTV ? 250 : 200);
     }
     return () => {
       if (heroPreviewTimerRef.current) {
@@ -2941,6 +2955,7 @@ function CloudScreen({ navigation, route }: any) {
         return;
       }
 
+      clearRestoreScrollTimers();
       const curSecIdx = availableSections.findIndex(
         s => s.id === focusedSection,
       );
@@ -2975,25 +2990,35 @@ function CloudScreen({ navigation, route }: any) {
           const maxIdx = nextSec.hasMore
             ? nextSec.data.length
             : nextSec.data.length - 1;
-          const nextIdx = Math.min(focusedIndex, maxIdx);
-          setFocusedIndex(nextIdx);
+          const curSecLeft = carouselScrollLeftMap.current[focusedSection] || 0;
+          const visualCol = Math.max(
+            0,
+            Math.min(visibleCardsCount - 1, focusedIndex - curSecLeft),
+          );
 
           if (nextSec.id === 'grid') {
+            const nextIdx = Math.max(0, Math.min(visualCol, maxIdx));
+            setFocusedIndex(nextIdx);
             const carouselsCount = availableSections.filter(
               s => s.id !== 'grid',
             ).length;
             const gridTop = getGridTop(carouselsCount);
             ensureRangeVisible(gridTop, gridTop + cardHeight + GAP);
           } else {
+            const nextSecLeft = carouselScrollLeftMap.current[nextSec.id] || 0;
+            const nextIdx = Math.max(
+              0,
+              Math.min(maxIdx, nextSecLeft + visualCol),
+            );
+            setFocusedIndex(nextIdx);
             const bounds = getSectionBounds(nextSec.id, curSecIdx + 1);
             ensureRangeVisible(bounds.top, bounds.bottom);
 
-            const nextSecLeft = carouselScrollLeftMap.current[nextSec.id] || 0;
             if (nextIdx < nextSecLeft) {
               carouselScrollLeftMap.current[nextSec.id] = nextIdx;
               try {
                 sectionListRefs.current[nextSec.id]?.scrollToOffset?.({
-                  offset: nextIdx * (horizontalCardWidth + 10),
+                  offset: nextIdx * (horizontalCardWidth + GAP),
                   animated: false,
                 });
               } catch (e) { }
@@ -3002,7 +3027,7 @@ function CloudScreen({ navigation, route }: any) {
               carouselScrollLeftMap.current[nextSec.id] = newLeft;
               try {
                 sectionListRefs.current[nextSec.id]?.scrollToOffset?.({
-                  offset: newLeft * (horizontalCardWidth + 10),
+                  offset: newLeft * (horizontalCardWidth + GAP),
                   animated: false,
                 });
               } catch (e) { }
@@ -3012,6 +3037,7 @@ function CloudScreen({ navigation, route }: any) {
       }
     },
     onUp: () => {
+      clearRestoreScrollTimers();
       if (focusedSection === 'header') {
         navigateHeader('up');
         return;
@@ -3063,7 +3089,15 @@ function CloudScreen({ navigation, route }: any) {
             const maxIdx = prevSec.hasMore
               ? prevSec.data.length
               : prevSec.data.length - 1;
-            const nextIdx = Math.min(focusedIndex, maxIdx);
+            const prevSecLeft = carouselScrollLeftMap.current[prevSec.id] || 0;
+            const visualCol = Math.max(
+              0,
+              Math.min(visibleCardsCount - 1, focusedIndex % numColumns),
+            );
+            const nextIdx = Math.max(
+              0,
+              Math.min(maxIdx, prevSecLeft + visualCol),
+            );
             setFocusedIndex(nextIdx);
             const bounds = getSectionBounds(prevSec.id, curSecIdx - 1);
             ensureRangeVisible(bounds.top, bounds.bottom);
@@ -3096,7 +3130,16 @@ function CloudScreen({ navigation, route }: any) {
           const maxIdx = prevSec.hasMore
             ? prevSec.data.length
             : prevSec.data.length - 1;
-          const nextIdx = Math.min(focusedIndex, maxIdx);
+          const curSecLeft = carouselScrollLeftMap.current[focusedSection] || 0;
+          const visualCol = Math.max(
+            0,
+            Math.min(visibleCardsCount - 1, focusedIndex - curSecLeft),
+          );
+          const prevSecLeft = carouselScrollLeftMap.current[prevSec.id] || 0;
+          const nextIdx = Math.max(
+            0,
+            Math.min(maxIdx, prevSecLeft + visualCol),
+          );
           setFocusedIndex(nextIdx);
           const bounds = getSectionBounds(prevSec.id, curSecIdx - 1);
           if (curSecIdx === 1 && isHeroVisible) {
@@ -3108,7 +3151,6 @@ function CloudScreen({ navigation, route }: any) {
             ensureRangeVisible(bounds.top, bounds.bottom);
           }
 
-          const prevSecLeft = carouselScrollLeftMap.current[prevSec.id] || 0;
           if (nextIdx < prevSecLeft) {
             carouselScrollLeftMap.current[prevSec.id] = nextIdx;
             try {
@@ -3354,6 +3396,11 @@ function CloudScreen({ navigation, route }: any) {
         ? 'library'
         : 'home';
 
+  const handleSelectHeroIndex = React.useCallback((idx: number) => {
+    setHeroPreviewItem(null);
+    setHeroIndex(idx);
+  }, []);
+
   const carouselsHeader = React.useMemo(() => {
     if (filterCategory !== 'all' || keyword.length > 0) {
       return null;
@@ -3372,10 +3419,7 @@ function CloudScreen({ navigation, route }: any) {
               items={heroItems}
               activeIndex={heroIndex}
               previewItem={heroPreviewItem}
-              onSelectIndex={idx => {
-                setHeroPreviewItem(null);
-                setHeroIndex(idx);
-              }}
+              onSelectIndex={handleSelectHeroIndex}
               height={layout.heroHeight}
               paddingH={PADDING_H}
               isTvMode={layout.isTvMode}
@@ -3663,6 +3707,7 @@ function CloudScreen({ navigation, route }: any) {
     handleViewDetail,
     handleDirectPlay,
     handleShowAll,
+    handleSelectHeroIndex,
     sectionRefCallbacks,
     momentumCallbacks,
     handleSectionLayout,
