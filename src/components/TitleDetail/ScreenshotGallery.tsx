@@ -248,6 +248,10 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
               data={screenshots}
               keyExtractor={(url, idx) => `full_${idx}_${url}`}
               showsHorizontalScrollIndicator={false}
+              initialNumToRender={1}
+              maxToRenderPerBatch={2}
+              windowSize={3}
+              removeClippedSubviews={Platform.OS === 'android'}
               onMomentumScrollEnd={e => {
                 const pageW = Math.max(
                   1,
@@ -271,7 +275,9 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
                   <View style={styles.fullImageFrame}>
                     <Image
                       source={{uri: item, cache: 'force-cache'}}
-                      resizeMode="cover"
+                      resizeMode="contain"
+                      resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
+                      fadeDuration={0}
                       style={styles.fullImage}
                     />
                   </View>
@@ -375,11 +381,10 @@ const styles = StyleSheet.create({
   },
   fullImageFrame: {
     width: '100%',
-    maxHeight: '100%',
-    aspectRatio: 16 / 9,
+    height: '100%',
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#101218',
+    backgroundColor: 'transparent',
   },
   fullImage: {
     width: '100%',

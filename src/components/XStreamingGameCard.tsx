@@ -262,8 +262,7 @@ const XStreamingGameCard: React.FC<Props> = ({
           <View style={styles.focusTitleOverlay} pointerEvents="none">
             <Text
               numberOfLines={2}
-              adjustsFontSizeToFit={true}
-              minimumFontScale={0.85}
+              ellipsizeMode="tail"
               style={[
                 styles.focusTitleText,
                 !shouldHidePlay && styles.focusTitleTextWithPlay,
