@@ -1,7 +1,8 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   Animated,
   Easing,
+  LayoutChangeEvent,
   Platform,
   StyleSheet,
   View,
@@ -71,7 +72,12 @@ type FlowLayerProps = SceneProps & {
 };
 
 const BaseLayer = ({width, height, palette}: SceneProps) => (
-  <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+  <Svg
+    width="100%"
+    height="100%"
+    viewBox={`0 0 ${width} ${height}`}
+    preserveAspectRatio="none"
+    style={StyleSheet.absoluteFill}>
     <Defs>
       <LinearGradient id="ambientBase" x1="0" y1="0" x2="1" y2="1">
         <Stop offset="0" stopColor={palette.start} />
@@ -96,7 +102,12 @@ const BaseLayer = ({width, height, palette}: SceneProps) => (
 );
 
 const HazeLayer = ({width, height, palette}: SceneProps) => (
-  <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+  <Svg
+    width="100%"
+    height="100%"
+    viewBox={`0 0 ${width} ${height}`}
+    preserveAspectRatio="xMidYMid slice"
+    style={StyleSheet.absoluteFill}>
     <Defs>
       <RadialGradient id="hazePrimary" cx="50%" cy="50%" rx="50%" ry="50%">
         <Stop offset="0" stopColor={palette.primary} stopOpacity="0.58" />
@@ -136,7 +147,12 @@ const FlowLayer = ({
   palette,
   alternate = false,
 }: FlowLayerProps) => (
-  <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+  <Svg
+    width="100%"
+    height="100%"
+    viewBox={`0 0 ${width} ${height}`}
+    preserveAspectRatio="xMidYMid slice"
+    style={StyleSheet.absoluteFill}>
     <Defs>
       <LinearGradient
         id={alternate ? 'flowLineAlternate' : 'flowLine'}
@@ -222,7 +238,12 @@ const ParticleLayer = ({width, height, palette}: SceneProps) => {
   ];
 
   return (
-    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="xMidYMid slice"
+      style={StyleSheet.absoluteFill}>
       {particles.map(([x, y, radius], index) => (
         <Circle
           key={`particle-${index}`}
@@ -238,8 +259,23 @@ const ParticleLayer = ({width, height, palette}: SceneProps) => {
 };
 
 const XboxSymbolBackground = ({isLight, primaryColor}: Props) => {
-  const {width, height: windowHeight} = useWindowDimensions();
-  const height = windowHeight + BACKGROUND_OVERDRAW;
+  const {width: windowWidth, height: windowHeight} = useWindowDimensions();
+  const [layoutSize, setLayoutSize] = useState({width: 0, height: 0});
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const {width: w, height: h} = e.nativeEvent.layout;
+    if (w > 0 && h > 0) {
+      setLayoutSize(prev =>
+        prev.width === Math.round(w) && prev.height === Math.round(h)
+          ? prev
+          : {width: Math.round(w), height: Math.round(h)},
+      );
+    }
+  }, []);
+  const width = Math.max(1, layoutSize.width || windowWidth);
+  const height = Math.max(
+    1,
+    layoutSize.height || windowHeight + BACKGROUND_OVERDRAW,
+  );
   const palette = usePalette(isLight, primaryColor);
   const drift = useRef(new Animated.Value(0)).current;
   const counterDrift = useRef(new Animated.Value(0)).current;
@@ -322,7 +358,10 @@ const XboxSymbolBackground = ({isLight, primaryColor}: Props) => {
   }
 
   return (
-    <View pointerEvents="none" style={styles.background}>
+    <View
+      pointerEvents="none"
+      onLayout={handleLayout}
+      style={styles.background}>
       <BaseLayer width={width} height={height} palette={palette} />
       <Animated.View
         style={[
