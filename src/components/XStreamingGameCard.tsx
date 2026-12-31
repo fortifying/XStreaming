@@ -239,7 +239,6 @@ const XStreamingGameCard: React.FC<Props> = ({
             resizeMode="cover"
             resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
             fadeDuration={0}
-            progressiveRenderingEnabled={true}
             onError={handleImageError}
           />
         ) : (

@@ -105,6 +105,7 @@ const XboxSymbolBackground = ({isLight, primaryColor}: Props) => {
     <View
       pointerEvents="none"
       onLayout={handleLayout}
+      renderToHardwareTextureAndroid={true}
       style={[styles.background, {backgroundColor: palette.base}]}>
       <Svg
         width="100%"

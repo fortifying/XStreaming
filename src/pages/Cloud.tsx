@@ -1221,6 +1221,23 @@ function CloudScreen({ navigation, route }: any) {
   );
   const isLandscape = layout.isLandscape;
   const isLargeScreen = layout.isTvMode || layout.isLandscape;
+  const [showDeferredCarousels, setShowDeferredCarousels] =
+    React.useState(true);
+  const lastOrientationRef = React.useRef(isLandscape);
+
+  React.useEffect(() => {
+    if (lastOrientationRef.current === isLandscape) {
+      return;
+    }
+    lastOrientationRef.current = isLandscape;
+    // Defer off-screen carousels briefly across orientation switches so
+    // visible hero + top rows settle and decode cleanly without a 40+ image burst.
+    setShowDeferredCarousels(false);
+    const timer = setTimeout(() => {
+      setShowDeferredCarousels(true);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [isLandscape]);
 
   const PADDING_H = layout.paddingH;
   const GAP = layout.gap;
@@ -3492,7 +3509,7 @@ function CloudScreen({ navigation, route }: any) {
             t={t}
           />
         )}
-        {showFreeWithAds && freeWithAdsTitlesList.length > 0 && (
+        {showDeferredCarousels && showFreeWithAds && freeWithAdsTitlesList.length > 0 && (
           <CarouselSection
             title={t('Stream for free with ads')}
             subtitle={t('StreamForFreeWithAdsDesc')}
@@ -3521,138 +3538,142 @@ function CloudScreen({ navigation, route }: any) {
             t={t}
           />
         )}
-        <CarouselSection
-          title={t('Play with Game Pass')}
-          data={playWithGamePassTitles}
-          categoryKey="play_gamepass"
-          idPrefix="gp"
-          isSectionActive={activeCarouselSection === 'gp'}
-          focusedIndex={activeCarouselSection === 'gp' ? activeCarouselIndex : -1}
-          isGamepadActive={isGamepadActive}
-          hidePlayButton={shouldHidePlayButton}
-          horizontalCardWidth={horizontalCardWidth}
-          horizontalCardHeight={horizontalCardHeight}
-          cardVariant={layout.cardVariant}
-          gap={GAP}
-          isTvMode={layout.isTvMode}
-          showAccentBar={layout.showHero}
-          isLandscape={isLandscape}
-          isLight={isLight}
-          primary={primary}
-          onPress={handleViewDetail}
-          onPlayPress={handleDirectPlay}
-          onShowAll={handleShowAll}
-          sectionRefCallback={sectionRefCallbacks.gp}
-          onMomentumScrollEndCallback={momentumCallbacks.gp}
-          onSectionLayout={handleSectionLayout}
-          t={t}
-        />
-        <CarouselSection
-          title={t('Recently Added')}
-          data={newTitles}
-          categoryKey="new"
-          idPrefix="new"
-          isSectionActive={activeCarouselSection === 'new'}
-          focusedIndex={activeCarouselSection === 'new' ? activeCarouselIndex : -1}
-          isGamepadActive={isGamepadActive}
-          hidePlayButton={shouldHidePlayButton}
-          horizontalCardWidth={horizontalCardWidth}
-          horizontalCardHeight={horizontalCardHeight}
-          cardVariant={layout.cardVariant}
-          gap={GAP}
-          isTvMode={layout.isTvMode}
-          showAccentBar={layout.showHero}
-          isLandscape={isLandscape}
-          isLight={isLight}
-          primary={primary}
-          onPress={handleViewDetail}
-          onPlayPress={handleDirectPlay}
-          onShowAll={handleShowAll}
-          sectionRefCallback={sectionRefCallbacks.new}
-          onMomentumScrollEndCallback={momentumCallbacks.new}
-          onSectionLayout={handleSectionLayout}
-          t={t}
-        />
-        {!isFreeTier && (
-          <CarouselSection
-            title={t('Ubisoft+ Classic')}
-            data={ubisoftTitles}
-            categoryKey="ubisoft"
-            idPrefix="ubi"
-            isSectionActive={activeCarouselSection === 'ubi'}
-            focusedIndex={activeCarouselSection === 'ubi' ? activeCarouselIndex : -1}
-            isGamepadActive={isGamepadActive}
-            hidePlayButton={shouldHidePlayButton}
-            horizontalCardWidth={horizontalCardWidth}
-            horizontalCardHeight={horizontalCardHeight}
-            cardVariant={layout.cardVariant}
-            gap={GAP}
-            isTvMode={layout.isTvMode}
-            showAccentBar={layout.showHero}
-            isLandscape={isLandscape}
-            isLight={isLight}
-            primary={primary}
-            onPress={handleViewDetail}
-            onPlayPress={handleDirectPlay}
-            onShowAll={handleShowAll}
-            sectionRefCallback={sectionRefCallbacks.ubi}
-            onMomentumScrollEndCallback={momentumCallbacks.ubi}
-            onSectionLayout={handleSectionLayout}
-            t={t}
-          />
+        {showDeferredCarousels && (
+          <>
+            <CarouselSection
+              title={t('Play with Game Pass')}
+              data={playWithGamePassTitles}
+              categoryKey="play_gamepass"
+              idPrefix="gp"
+              isSectionActive={activeCarouselSection === 'gp'}
+              focusedIndex={activeCarouselSection === 'gp' ? activeCarouselIndex : -1}
+              isGamepadActive={isGamepadActive}
+              hidePlayButton={shouldHidePlayButton}
+              horizontalCardWidth={horizontalCardWidth}
+              horizontalCardHeight={horizontalCardHeight}
+              cardVariant={layout.cardVariant}
+              gap={GAP}
+              isTvMode={layout.isTvMode}
+              showAccentBar={layout.showHero}
+              isLandscape={isLandscape}
+              isLight={isLight}
+              primary={primary}
+              onPress={handleViewDetail}
+              onPlayPress={handleDirectPlay}
+              onShowAll={handleShowAll}
+              sectionRefCallback={sectionRefCallbacks.gp}
+              onMomentumScrollEndCallback={momentumCallbacks.gp}
+              onSectionLayout={handleSectionLayout}
+              t={t}
+            />
+            <CarouselSection
+              title={t('Recently Added')}
+              data={newTitles}
+              categoryKey="new"
+              idPrefix="new"
+              isSectionActive={activeCarouselSection === 'new'}
+              focusedIndex={activeCarouselSection === 'new' ? activeCarouselIndex : -1}
+              isGamepadActive={isGamepadActive}
+              hidePlayButton={shouldHidePlayButton}
+              horizontalCardWidth={horizontalCardWidth}
+              horizontalCardHeight={horizontalCardHeight}
+              cardVariant={layout.cardVariant}
+              gap={GAP}
+              isTvMode={layout.isTvMode}
+              showAccentBar={layout.showHero}
+              isLandscape={isLandscape}
+              isLight={isLight}
+              primary={primary}
+              onPress={handleViewDetail}
+              onPlayPress={handleDirectPlay}
+              onShowAll={handleShowAll}
+              sectionRefCallback={sectionRefCallbacks.new}
+              onMomentumScrollEndCallback={momentumCallbacks.new}
+              onSectionLayout={handleSectionLayout}
+              t={t}
+            />
+            {!isFreeTier && (
+              <CarouselSection
+                title={t('Ubisoft+ Classic')}
+                data={ubisoftTitles}
+                categoryKey="ubisoft"
+                idPrefix="ubi"
+                isSectionActive={activeCarouselSection === 'ubi'}
+                focusedIndex={activeCarouselSection === 'ubi' ? activeCarouselIndex : -1}
+                isGamepadActive={isGamepadActive}
+                hidePlayButton={shouldHidePlayButton}
+                horizontalCardWidth={horizontalCardWidth}
+                horizontalCardHeight={horizontalCardHeight}
+                cardVariant={layout.cardVariant}
+                gap={GAP}
+                isTvMode={layout.isTvMode}
+                showAccentBar={layout.showHero}
+                isLandscape={isLandscape}
+                isLight={isLight}
+                primary={primary}
+                onPress={handleViewDetail}
+                onPlayPress={handleDirectPlay}
+                onShowAll={handleShowAll}
+                sectionRefCallback={sectionRefCallbacks.ubi}
+                onMomentumScrollEndCallback={momentumCallbacks.ubi}
+                onSectionLayout={handleSectionLayout}
+                t={t}
+              />
+            )}
+            <CarouselSection
+              title={t('Stream your own game')}
+              data={streamYourOwnTitles}
+              categoryKey="own"
+              idPrefix="own"
+              isSectionActive={activeCarouselSection === 'own'}
+              focusedIndex={activeCarouselSection === 'own' ? activeCarouselIndex : -1}
+              isGamepadActive={isGamepadActive}
+              hidePlayButton={shouldHidePlayButton}
+              horizontalCardWidth={horizontalCardWidth}
+              horizontalCardHeight={horizontalCardHeight}
+              cardVariant={layout.cardVariant}
+              gap={GAP}
+              isTvMode={layout.isTvMode}
+              showAccentBar={layout.showHero}
+              isLandscape={isLandscape}
+              isLight={isLight}
+              primary={primary}
+              onPress={handleViewDetail}
+              onPlayPress={handleDirectPlay}
+              onShowAll={handleShowAll}
+              sectionRefCallback={sectionRefCallbacks.own}
+              onMomentumScrollEndCallback={momentumCallbacks.own}
+              onSectionLayout={handleSectionLayout}
+              t={t}
+            />
+            <CarouselSection
+              title={t('Leaving soon')}
+              data={leavingSoonList}
+              categoryKey="leaving"
+              idPrefix="leave"
+              isSectionActive={activeCarouselSection === 'leave'}
+              focusedIndex={activeCarouselSection === 'leave' ? activeCarouselIndex : -1}
+              isGamepadActive={isGamepadActive}
+              hidePlayButton={shouldHidePlayButton}
+              horizontalCardWidth={horizontalCardWidth}
+              horizontalCardHeight={horizontalCardHeight}
+              cardVariant={layout.cardVariant}
+              gap={GAP}
+              isTvMode={layout.isTvMode}
+              showAccentBar={layout.showHero}
+              isLandscape={isLandscape}
+              isLight={isLight}
+              primary={primary}
+              onPress={handleViewDetail}
+              onPlayPress={handleDirectPlay}
+              onShowAll={handleShowAll}
+              sectionRefCallback={sectionRefCallbacks.leave}
+              onMomentumScrollEndCallback={momentumCallbacks.leave}
+              onSectionLayout={handleSectionLayout}
+              t={t}
+            />
+          </>
         )}
-        <CarouselSection
-          title={t('Stream your own game')}
-          data={streamYourOwnTitles}
-          categoryKey="own"
-          idPrefix="own"
-          isSectionActive={activeCarouselSection === 'own'}
-          focusedIndex={activeCarouselSection === 'own' ? activeCarouselIndex : -1}
-          isGamepadActive={isGamepadActive}
-          hidePlayButton={shouldHidePlayButton}
-          horizontalCardWidth={horizontalCardWidth}
-          horizontalCardHeight={horizontalCardHeight}
-          cardVariant={layout.cardVariant}
-          gap={GAP}
-          isTvMode={layout.isTvMode}
-          showAccentBar={layout.showHero}
-          isLandscape={isLandscape}
-          isLight={isLight}
-          primary={primary}
-          onPress={handleViewDetail}
-          onPlayPress={handleDirectPlay}
-          onShowAll={handleShowAll}
-          sectionRefCallback={sectionRefCallbacks.own}
-          onMomentumScrollEndCallback={momentumCallbacks.own}
-          onSectionLayout={handleSectionLayout}
-          t={t}
-        />
-        <CarouselSection
-          title={t('Leaving soon')}
-          data={leavingSoonList}
-          categoryKey="leaving"
-          idPrefix="leave"
-          isSectionActive={activeCarouselSection === 'leave'}
-          focusedIndex={activeCarouselSection === 'leave' ? activeCarouselIndex : -1}
-          isGamepadActive={isGamepadActive}
-          hidePlayButton={shouldHidePlayButton}
-          horizontalCardWidth={horizontalCardWidth}
-          horizontalCardHeight={horizontalCardHeight}
-          cardVariant={layout.cardVariant}
-          gap={GAP}
-          isTvMode={layout.isTvMode}
-          showAccentBar={layout.showHero}
-          isLandscape={isLandscape}
-          isLight={isLight}
-          primary={primary}
-          onPress={handleViewDetail}
-          onPlayPress={handleDirectPlay}
-          onShowAll={handleShowAll}
-          sectionRefCallback={sectionRefCallbacks.leave}
-          onMomentumScrollEndCallback={momentumCallbacks.leave}
-          onSectionLayout={handleSectionLayout}
-          t={t}
-        />
         <View
           style={styles.catalogDividerHeader}
           onLayout={e => {
@@ -3679,6 +3700,7 @@ function CloudScreen({ navigation, route }: any) {
     playWithGamePassTitles,
     newTitles,
     isFreeTier,
+    showDeferredCarousels,
     ubisoftTitles,
     streamYourOwnTitles,
     leavingSoonList,
@@ -4775,7 +4797,15 @@ function CloudScreen({ navigation, route }: any) {
               ]}
               ListHeaderComponent={carouselsHeader}
               renderItem={renderGridItem}
-              initialNumToRender={Platform.isTV ? 4 : isLandscape ? 3 : 2}
+              initialNumToRender={
+                filterCategory === 'all' && !keyword
+                  ? 1
+                  : Platform.isTV
+                    ? 4
+                    : isLandscape
+                      ? 3
+                      : 2
+              }
               maxToRenderPerBatch={2}
               updateCellsBatchingPeriod={40}
               windowSize={3}

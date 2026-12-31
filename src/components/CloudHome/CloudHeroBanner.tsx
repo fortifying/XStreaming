@@ -541,29 +541,34 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       </View>
 
       {/* Full-width cinematic gradients: keep center & right artwork vibrant while fading cleanly behind text */}
-      <Svg
-        width="100%"
-        height="100%"
+      <View
         style={StyleSheet.absoluteFill}
-        pointerEvents="none">
-        <Defs>
-          <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
-            <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.76'} />
-            <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.24'} />
-            <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
-            <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.28'} />
-          </LinearGradient>
-          <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.88'} />
-            <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.16'} />
-            <Stop offset="0.64" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
-            <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#heroHoriz)" />
-        <Rect width="100%" height="100%" fill="url(#heroVert)" />
-      </Svg>
+        pointerEvents="none"
+        renderToHardwareTextureAndroid={true}>
+        <Svg
+          width="100%"
+          height="100%"
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none">
+          <Defs>
+            <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
+              <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.76'} />
+              <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.24'} />
+              <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
+              <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.28'} />
+            </LinearGradient>
+            <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.88'} />
+              <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.16'} />
+              <Stop offset="0.64" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
+              <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#heroHoriz)" />
+          <Rect width="100%" height="100%" fill="url(#heroVert)" />
+        </Svg>
+      </View>
 
       <View
         style={[
