@@ -1405,7 +1405,9 @@ export function NativeStreamScreenBase({
     const currentSettings = getSettings();
     const isShowReport = String(currentSettings.show_session_report) === 'true';
     const sessionReport = isShowReport
-      ? sessionStatsTracker.finishSession()
+      ? sessionStatsTracker.finishSession({
+          endedDuringAd: Boolean(isFreeTierWithAds && isAdPlayingRef.current),
+        })
       : undefined;
     navigation.navigate({
       name: getStreamDestination(),

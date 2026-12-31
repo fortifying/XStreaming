@@ -39,6 +39,7 @@ export type SessionReportData = {
   cloudTier?: string;
   cloudQuotaSummary?: string;
   cloudQuotaExhausted?: boolean;
+  endedDuringAd?: boolean;
 };
 
 export interface SessionStatsSample {
@@ -268,7 +269,7 @@ class SessionStatsTracker {
     }
   }
 
-  finishSession(): SessionReportData | null {
+  finishSession(options?: {endedDuringAd?: boolean}): SessionReportData | null {
     try {
       if (!this._isActive || this._sessionStartTime === 0) {
         return this._lastReport;
@@ -448,6 +449,7 @@ class SessionStatsTracker {
       cloudTier,
       cloudQuotaSummary,
       cloudQuotaExhausted,
+      endedDuringAd: Boolean(options?.endedDuringAd),
     };
 
     this._lastReport = report;
