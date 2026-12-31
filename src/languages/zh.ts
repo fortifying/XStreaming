@@ -72,8 +72,11 @@ export default {
     'Local connect': '本地连接',
     'Remote connect': '远程连接',
     'Search game': '搜索游戏',
-    'Toggle Performance': '显示/隐藏性能信息',
-    'Toggle Virtual Gamepad': '显示/隐藏虚拟手柄',
+    'Adjust volume': '调节音量',
+    Session: '会话',
+    'Frame interpolation': '帧插值',
+    'Toggle Performance': '显示性能',
+    'Toggle Virtual Gamepad': '虚拟手柄',
     'Take Screenshot': '截取屏幕',
     'Screenshot saved to Pictures/XStreaming':
       '截图已保存至 Pictures/XStreaming',

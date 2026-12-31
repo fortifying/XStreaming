@@ -74,8 +74,11 @@ export default {
     'Local connect': 'Local connection',
     'Remote connect': 'Remote connection',
     'Search game': 'Search games',
-    'Toggle Performance': 'Show/hide performance',
-    'Toggle Virtual Gamepad': 'Show/hide virtual gamepad',
+    'Adjust volume': 'Adjust volume',
+    Session: 'Session',
+    'Frame interpolation': 'Frame interpolation',
+    'Toggle Performance': 'Show performance',
+    'Toggle Virtual Gamepad': 'Virtual gamepad',
     'Take Screenshot': 'Take Screenshot',
     'Screenshot saved to Pictures/XStreaming':
       'Screenshot saved to Pictures/XStreaming',
