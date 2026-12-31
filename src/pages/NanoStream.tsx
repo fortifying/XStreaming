@@ -4,6 +4,7 @@ import {
   BackHandler,
   NativeEventEmitter,
   NativeModules,
+  Platform,
   StyleSheet,
   ToastAndroid,
   useWindowDimensions,
@@ -13,6 +14,7 @@ import {
 import Orientation from 'react-native-orientation-locker';
 import {useSelector} from 'react-redux';
 import {useTranslation} from 'react-i18next';
+import {useTheme} from 'react-native-paper';
 
 import {GAMEPAD_MAPING} from '../common';
 import {XBOX_360_GAMEPAD_MAPING} from '../common/usbGamepadMaping';
@@ -142,6 +144,7 @@ function NanoStreamScreen({navigation, route}: any) {
     };
   }
   const {t} = useTranslation();
+  const theme = useTheme();
   const viewRef = React.useRef<any>(null);
   const nativeStateRef = React.useRef<any>(null);
   const inputStateRef = React.useRef(createNanoInputState());
@@ -457,12 +460,27 @@ function NanoStreamScreen({navigation, route}: any) {
       }
 
       try {
-        return await NativeInputDialog.showOptions({items});
+        return await NativeInputDialog.showOptions({
+          items,
+          accentColor: theme.colors.primary,
+          isGamepadMode: Platform.isTV,
+          appTitle: 'XStreaming',
+          hintSend: t('Send', {defaultValue: 'Send'}),
+          hintShow: t('Show', {defaultValue: 'Show'}),
+          hintHide: t('Hide', {defaultValue: 'Hide'}),
+          hintEnable: t('Enable', {defaultValue: 'Enable'}),
+          hintDisable: t('Disable', {defaultValue: 'Disable'}),
+          hintSelect: t('Select', {defaultValue: 'Select'}),
+          hintRecord: t('Start Recording', {defaultValue: 'Record'}),
+          hintStop: t('Stop Recording', {defaultValue: 'Stop'}),
+          hintCapture: t('Take Screenshot', {defaultValue: 'Capture'}),
+          hintBack: t('Back', {defaultValue: 'Back'}),
+        });
       } catch (error) {
         return null;
       }
     },
-    [],
+    [theme.colors.primary, t],
   );
 
   const openOptionsModal = React.useCallback(async () => {

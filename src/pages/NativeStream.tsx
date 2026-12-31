@@ -15,7 +15,7 @@ import {
   StatusBar,
   useWindowDimensions,
 } from 'react-native';
-import { IconButton } from 'react-native-paper';
+import { IconButton, useTheme } from 'react-native-paper';
 import { RTCView, MediaStream, RTCRtpReceiver } from 'react-native-webrtc';
 import Orientation from 'react-native-orientation-locker';
 import Spinner from '../components/Spinner';
@@ -280,6 +280,9 @@ export function NativeStreamScreenBase({
     };
   }
   const { t } = useTranslation();
+  const theme = useTheme();
+  const menuOpenedByGamepadRef = React.useRef(false);
+  const lastModalClosedAtRef = React.useRef(0);
   const { width: screenWidth } = useWindowDimensions();
   const authentication = useSelector((state: any) => state.authentication);
   const streamingTokens = useSelector((state: any) => state.streamingTokens);
@@ -1750,6 +1753,7 @@ export function NativeStreamScreenBase({
               menuLongPressTimer.current = undefined;
               menuLongPressTriggered.current = true;
               targetState.Menu = 0;
+              menuOpenedByGamepadRef.current = true;
               setShowModal(true);
             }, 2000);
           }
@@ -2090,8 +2094,13 @@ export function NativeStreamScreenBase({
           navigation.dispatch(e.data.action);
         } else {
           e.preventDefault();
+          if (Date.now() - lastModalClosedAtRef.current < 400) {
+            return;
+          }
 
-          // Show confirm modal
+          // Show confirm modal (Back gesture / hardware back starts in touch mode;
+          // pressing any D-pad/stick/gamepad button immediately enables focus & hints)
+          menuOpenedByGamepadRef.current = false;
           setShowModal(true);
           GamepadManager.setCurrentScreen('');
           resumeGamepadNavigation();
@@ -3240,6 +3249,7 @@ export function NativeStreamScreenBase({
   handleExitRef.current = handleExit;
 
   const handleCloseModal = React.useCallback(() => {
+    lastModalClosedAtRef.current = Date.now();
     setShowModal(false);
     GamepadManager.setCurrentScreen('stream');
     suspendGamepadNavigation();
@@ -3644,6 +3654,7 @@ export function NativeStreamScreenBase({
     const items: Array<{
       id: string;
       title: string;
+      value?: string;
       active?: boolean;
       category?: string;
     }> = [];
@@ -3725,13 +3736,13 @@ export function NativeStreamScreenBase({
       const frameGenMode = getFrameGenQuickMode(settings);
       items.push({
         id: 'toggleStreamInputFps',
-        title: `${t('StreamInputFpsTitle')}: ${
+        title: t('Frame interpolation', { defaultValue: t('StreamInputFpsTitle') }),
+        value:
           frameGenMode === 'auto'
             ? t('Auto')
             : frameGenMode === 'off'
               ? t('Disable')
-              : `${frameGenMode} FPS`
-        }`,
+              : `${frameGenMode} FPS`,
         active: frameGenMode !== 'off',
       });
       items.push({
@@ -3794,6 +3805,24 @@ export function NativeStreamScreenBase({
     });
 
     const result = await showNativeOptionsDialog(items, {
+      accentColor: theme.colors.primary,
+      isGamepadMode: Platform.isTV || menuOpenedByGamepadRef.current,
+      appTitle: 'XStreaming',
+      isAdPlaying: isAdPlayingRef.current,
+      adInProgressLabel: t('Ad in progress'),
+      sessionPrefix: t('Session', { defaultValue: 'Session' }),
+      remainingPrefix: t('Remaining', { defaultValue: 'Sisa' }),
+      hintSend: t('Send', { defaultValue: 'Send' }),
+      hintVolume: t('Adjust volume', { defaultValue: 'Volume' }),
+      hintShow: t('Show', { defaultValue: 'Show' }),
+      hintHide: t('Hide', { defaultValue: 'Hide' }),
+      hintEnable: t('Enable', { defaultValue: 'Enable' }),
+      hintDisable: t('Disable', { defaultValue: 'Disable' }),
+      hintSelect: t('Select', { defaultValue: 'Select' }),
+      hintRecord: t('Start Recording', { defaultValue: 'Record' }),
+      hintStop: t('Stop Recording', { defaultValue: 'Stop' }),
+      hintCapture: t('Take Screenshot', { defaultValue: 'Capture' }),
+      hintBack: t('Back', { defaultValue: 'Back' }),
       showAudioGainControl: connectState === CONNECTED,
       audioGain,
       sessionStartTime: sessionStartTimeRef.current,
@@ -3807,6 +3836,7 @@ export function NativeStreamScreenBase({
         .replace('888', '%d')
         .replace('999', '%d'),
     });
+    menuOpenedByGamepadRef.current = false;
     optionsDialogOpenRef.current = false;
 
     if (result?.action !== 'select') {
@@ -3825,6 +3855,7 @@ export function NativeStreamScreenBase({
         const pickerResult = NativeInputDialog?.showPickerPopup
           ? await NativeInputDialog.showPickerPopup({
               title: t('StreamInputFpsTitle'),
+              accentColor: theme.colors.primary,
               items: [
                 {
                   id: 'off',
@@ -4004,6 +4035,7 @@ export function NativeStreamScreenBase({
     showPerformance,
     showVirtualGamepad,
     isRecording,
+    theme.colors.primary,
     t,
   ]);
   openOptionsModalRef.current = openOptionsModal;
@@ -4066,6 +4098,7 @@ export function NativeStreamScreenBase({
             icon="menu"
             size={28}
             onPress={() => {
+              menuOpenedByGamepadRef.current = false;
               setShowModal(true);
             }}
           />

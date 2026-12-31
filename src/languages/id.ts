@@ -77,8 +77,11 @@ export default {
     'Local connect': 'Koneksi lokal',
     'Remote connect': 'Koneksi jarak jauh',
     'Search game': 'Cari game',
-    'Toggle Performance': 'Tampilkan/sembunyikan performa',
-    'Toggle Virtual Gamepad': 'Tampilkan/sembunyikan kontroler virtual',
+    'Adjust volume': 'Atur volume',
+    Session: 'Sesi',
+    'Frame interpolation': 'Interpolasi frame',
+    'Toggle Performance': 'Tampilkan performa',
+    'Toggle Virtual Gamepad': 'Kontroler virtual',
     'Take Screenshot': 'Ambil Tangkapan Layar',
     'Screenshot saved to Pictures/XStreaming':
       'Tangkapan layar tersimpan di Pictures/XStreaming',
