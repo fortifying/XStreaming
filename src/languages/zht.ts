@@ -743,5 +743,6 @@ export default {
     'Buy to Play': '購買後遊玩',
     'Game Pass': 'Game Pass',
     'Playtime: {{time}}': '遊玩時間: {{time}}',
+    View: '檢視',
   },
 };

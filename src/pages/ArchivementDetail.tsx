@@ -1,8 +1,8 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
-  InteractionManager,
   Platform,
   Pressable,
   RefreshControl,
@@ -17,8 +17,10 @@ import {Icon, Menu, useTheme} from 'react-native-paper';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {useSelector} from 'react-redux';
-import {debugFactory} from '../utils/debug';
 import WebApi from '../web';
+import {detailArtwork, type AchievementDetail} from '../web/achievements';
+import useAchievementPages from '../utils/useAchievementPages';
+import AchievementImage from '../components/AchievementImage';
 import ArchivementItem, {
   getAchievementProgress,
   getAchievementScore,
@@ -31,13 +33,14 @@ import GamepadFooterHints, {
   GamepadHintItem,
 } from '../components/GamepadFooterHints';
 
-const log = debugFactory('ArchivementDetail');
-const achievementDetailCache = new Map<string, any[]>();
+const achievementDetailCache = new Map<string, AchievementDetail[]>();
+const achievementArtworkCache = new Map<string, string[]>();
 
 type DetailFilter = 'all' | 'unlocked' | 'lock';
-type DetailSort = 'default' | 'score' | 'progress';
+type DetailSort = 'xbox' | 'recent' | 'points' | 'progress' | 'name';
 
 const FILTER_ORDER: DetailFilter[] = ['all', 'unlocked', 'lock'];
+const achievementKey = (item: AchievementDetail) => item.id;
 
 function withAlpha(color: string, alpha: number): string {
   if (!color) {
@@ -79,7 +82,7 @@ function ArchivementDetail({navigation, route}: any) {
   const numColumns = isTv || width >= 760 ? 2 : 1;
 
   const primaryColor = theme.colors.primary;
-  const bgColor = theme.colors.background;
+  const onPrimaryColor = theme.colors.onPrimary || '#FFFFFF';
   const surfaceColor = isLight
     ? theme.colors.elevation?.level1 || theme.colors.surface
     : theme.colors.elevation?.level2 || theme.colors.surfaceVariant;
@@ -96,18 +99,50 @@ function ArchivementDetail({navigation, route}: any) {
   const activeTabBg = withAlpha(primaryColor, isLight ? 0.14 : 0.2);
   const activeTabBorder = withAlpha(primaryColor, isLight ? 0.35 : 0.42);
 
-  const titleId = route.params?.titleId;
-  const cacheKey = String(titleId || '');
-  const gameTitle = route.params?.name || t('Achivements', {defaultValue: 'Achievements'});
+  const titleId = String(route.params?.titleId || '');
+  const gameTitle =
+    route.params?.name || t('Achivements', {defaultValue: 'Achievements'});
+  const paramArtwork: string[] | undefined = Array.isArray(
+    route.params?.artwork,
+  )
+    ? route.params.artwork
+    : undefined;
+  const routeCurrentGs = Number(route.params?.currentGamerscore);
+  const routeMaxGs = Number(route.params?.maxGamerscore);
 
-  const [loading, setLoading] = React.useState(false);
-  const [refreshing, setRefreshing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [archivements, setArchivements] = React.useState<any[]>(
-    () => (cacheKey && achievementDetailCache.get(cacheKey)) || [],
+  const webToken = useSelector((state: any) => state.webToken);
+  const webApi = React.useMemo(() => new WebApi(webToken), [webToken]);
+
+  const fetchPage = React.useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      titleId
+        ? webApi.getAchievementDetails(titleId, cursor, signal)
+        : Promise.resolve({items: []}),
+    [webApi, titleId],
   );
+  const {items, loading, refreshing, error, hasMore, load} =
+    useAchievementPages(fetchPage, achievementKey);
+
+  React.useEffect(() => {
+    if (titleId && items.length > 0) {
+      achievementDetailCache.set(titleId, items);
+    }
+  }, [titleId, items]);
+
+  const activeDetails = React.useMemo(
+    () =>
+      items.length > 0
+        ? items
+        : (titleId && achievementDetailCache.get(titleId)) || [],
+    [items, titleId],
+  );
+
+  const [loadedArtwork, setLoadedArtwork] = React.useState<string[]>(
+    () => paramArtwork || (titleId && achievementArtworkCache.get(titleId)) || [],
+  );
+  const [refreshCount, setRefreshCount] = React.useState(0);
   const [current, setCurrent] = React.useState<DetailFilter>('all');
-  const [sortBy, setSortBy] = React.useState<DetailSort>('default');
+  const [sortBy, setSortBy] = React.useState<DetailSort>('xbox');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [menuVisible, setMenuVisible] = React.useState(false);
@@ -115,94 +150,40 @@ function ArchivementDetail({navigation, route}: any) {
   const [isGamepadActive, setIsGamepadActive] = useGamepadActiveState();
   const [focusedIndex, setFocusedIndex] = React.useState(0);
 
-  const webToken = useSelector((state: any) => state.webToken);
   const flatListRef = React.useRef<FlatList>(null);
   const searchInputRef = React.useRef<TextInput>(null);
 
-  const fetchDetail = React.useCallback(
-    async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (!titleId) {
-        return;
-      }
-      const hasCached = achievementDetailCache.has(cacheKey);
-      if (mode === 'initial') {
-        if (!hasCached) {
-          setLoading(true);
-        }
-      } else {
-        setRefreshing(true);
-      }
-      setError(null);
-      try {
-        log.info('ArchivementDetail titleId:', titleId);
-        const webApi = new WebApi(webToken);
-        const byId = new Map<string, any>();
-        const seen = new Set<string | undefined>();
-        let cursor: string | undefined;
-        do {
-          const page = await webApi.getAchievementDetails(titleId, cursor);
-          seen.add(cursor);
-          page.items.forEach(item => {
-            byId.set(item.id, {
-              id: item.id,
-              name: item.hidden
-                ? t('Secret achievement', {defaultValue: 'Secret achievement'})
-                : item.name ??
-                  t('Unnamed achievement', {
-                    defaultValue: 'Unnamed achievement',
-                  }),
-              description: item.hidden
-                ? t('Unlock this achievement to reveal its details', {
-                    defaultValue: 'Unlock this achievement to reveal its details',
-                  })
-                : item.description ?? '',
-              isSecret: item.hidden,
-              progressState: item.unlocked ? 'Achieved' : 'NotStarted',
-              progression: {
-                timeUnlocked: item.unlockedAt
-                  ? new Date(item.unlockedAt).toISOString()
-                  : undefined,
-                requirements: item.progress ? [item.progress] : [],
-              },
-              rewards:
-                item.gamerscore !== undefined
-                  ? [{type: 'Gamerscore', value: item.gamerscore}]
-                  : [],
-              mediaAssets: item.image ? [{type: 'Icon', url: item.image}] : [],
-            });
-          });
-          cursor = page.next && !seen.has(page.next) ? page.next : undefined;
-        } while (cursor);
-        const list = Array.from(byId.values());
-        achievementDetailCache.set(cacheKey, list);
-        setArchivements(list);
-      } catch {
-        setError(
-          t('Failed to load achievements. Please try again.', {
-            defaultValue: 'Failed to load achievements. Please try again.',
-          }),
-        );
-      } finally {
-        if (mode === 'initial') {
-          setLoading(false);
-        } else {
-          setRefreshing(false);
-        }
-      }
-    },
-    [titleId, cacheKey, webToken, t],
-  );
+  React.useLayoutEffect(() => {
+    navigation.setOptions?.({headerShown: false});
+  }, [navigation]);
 
   React.useEffect(() => {
-    const cached = cacheKey ? achievementDetailCache.get(cacheKey) : undefined;
-    if (cached) {
-      setArchivements(cached);
+    if (paramArtwork && paramArtwork.length > 0 && titleId) {
+      achievementArtworkCache.set(titleId, paramArtwork);
+      setLoadedArtwork(paramArtwork);
     }
-    const task = InteractionManager.runAfterInteractions(() => {
-      fetchDetail('initial');
-    });
-    return () => task.cancel();
-  }, [titleId, cacheKey, webToken]);
+  }, [paramArtwork, titleId]);
+
+  React.useEffect(() => {
+    if (!titleId || (paramArtwork && paramArtwork.length > 0 && refreshCount === 0)) {
+      return;
+    }
+    const controller = new AbortController();
+    const {signal} = controller;
+    webApi
+      .getAchievementArtwork(signal)
+      .then(titles => {
+        if (!signal.aborted) {
+          const urls = detailArtwork(titles.get(titleId));
+          if (urls.length > 0) {
+            achievementArtworkCache.set(titleId, urls);
+            setLoadedArtwork(urls);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [titleId, paramArtwork, refreshCount, webApi]);
 
   React.useEffect(() => {
     if (searchOpen) {
@@ -212,23 +193,70 @@ function ArchivementDetail({navigation, route}: any) {
     }
   }, [searchOpen]);
 
-  const counts = React.useMemo(() => {
+  const mappedItems = React.useMemo(
+    () =>
+      activeDetails.map(item => ({
+        id: item.id,
+        name: item.hidden
+          ? t('Secret achievement', {defaultValue: 'Secret achievement'})
+          : item.name ??
+            t('Unnamed achievement', {defaultValue: 'Unnamed achievement'}),
+        description: item.hidden
+          ? t('Unlock this achievement to reveal its details', {
+              defaultValue: 'Unlock this achievement to reveal its details',
+            })
+          : item.description ?? '',
+        isSecret: item.hidden,
+        progressState: item.unlocked ? 'Achieved' : 'NotStarted',
+        unlockedAt: item.unlockedAt ?? 0,
+        progression: {
+          timeUnlocked: item.unlockedAt
+            ? new Date(item.unlockedAt).toISOString()
+            : undefined,
+          requirements: item.progress ? [item.progress] : [],
+        },
+        rewards:
+          item.gamerscore !== undefined
+            ? [{type: 'Gamerscore', value: item.gamerscore}]
+            : [],
+        mediaAssets: item.image ? [{type: 'Icon', url: item.image}] : [],
+      })),
+    [activeDetails, t],
+  );
+
+  const stats = React.useMemo(() => {
     let unlocked = 0;
-    for (const item of archivements) {
+    let earnedGs = 0;
+    let totalGs = 0;
+    for (const item of mappedItems) {
+      const gs = getAchievementScore(item);
+      totalGs += gs;
       if (item.progressState === 'Achieved') {
         unlocked += 1;
+        earnedGs += gs;
       }
     }
+    const finalEarned =
+      Number.isFinite(routeCurrentGs) && routeCurrentGs > earnedGs
+        ? routeCurrentGs
+        : earnedGs;
+    const finalTotal =
+      Number.isFinite(routeMaxGs) && routeMaxGs > totalGs
+        ? routeMaxGs
+        : totalGs;
     return {
-      all: archivements.length,
+      all: mappedItems.length,
       unlocked,
-      lock: archivements.length - unlocked,
+      lock: mappedItems.length - unlocked,
+      earnedGs: finalEarned,
+      totalGs: finalTotal,
+      percent: finalTotal > 0 ? Math.floor((finalEarned / finalTotal) * 100) : 0,
     };
-  }, [archivements]);
+  }, [mappedItems, routeCurrentGs, routeMaxGs]);
 
   const showArchivements = React.useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const filtered = archivements.filter(item => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    const filtered = mappedItems.filter(item => {
       const achieved = item.progressState === 'Achieved';
       if (current === 'unlocked' && !achieved) {
         return false;
@@ -237,25 +265,32 @@ function ArchivementDetail({navigation, route}: any) {
         return false;
       }
       if (query) {
-        const name = String(item.name || '').toLowerCase();
-        const desc = String(item.description || '').toLowerCase();
+        const name = String(item.name || '').toLocaleLowerCase();
+        const desc = String(item.description || '').toLocaleLowerCase();
         return name.includes(query) || desc.includes(query);
       }
       return true;
     });
 
-    if (sortBy === 'default') {
+    if (sortBy === 'xbox') {
       return filtered;
     }
     const sorted = [...filtered];
     sorted.sort((a, b) => {
-      if (sortBy === 'score') {
-        return getAchievementScore(b) - getAchievementScore(a);
+      const nameCmp = String(a.name || '').localeCompare(String(b.name || ''));
+      if (sortBy === 'recent') {
+        return (b.unlockedAt || 0) - (a.unlockedAt || 0) || nameCmp;
       }
-      return getAchievementProgress(b) - getAchievementProgress(a);
+      if (sortBy === 'points') {
+        return getAchievementScore(b) - getAchievementScore(a) || nameCmp;
+      }
+      if (sortBy === 'progress') {
+        return getAchievementProgress(b) - getAchievementProgress(a) || nameCmp;
+      }
+      return nameCmp;
     });
     return sorted;
-  }, [archivements, current, searchQuery, sortBy]);
+  }, [mappedItems, current, searchQuery, sortBy]);
 
   React.useEffect(() => {
     setFocusedIndex(0);
@@ -267,6 +302,15 @@ function ArchivementDetail({navigation, route}: any) {
     }
     setFocusedIndex(prev => Math.min(prev, showArchivements.length - 1));
   }, [showArchivements.length]);
+
+  const handleRefresh = React.useCallback(() => {
+    load(false, true);
+    setRefreshCount(count => count + 1);
+  }, [load]);
+
+  const handleRetry = React.useCallback(() => {
+    load(hasMore);
+  }, [load, hasMore]);
 
   const cycleFilter = React.useCallback((delta: number) => {
     setCurrent(prev => {
@@ -290,21 +334,33 @@ function ArchivementDetail({navigation, route}: any) {
     return true;
   }, [menuVisible, searchOpen, navigation]);
 
-  const menuItemCount = 4;
+  React.useEffect(() => {
+    const sub = BackHandler.addEventListener(
+      'hardwareBackPress',
+      closeOverlayOrGoBack,
+    );
+    return () => sub.remove();
+  }, [closeOverlayOrGoBack]);
+
+  const menuItemCount = 6;
   const executeMenuAction = React.useCallback(
     (index: number) => {
       setMenuVisible(false);
       if (index === 0) {
-        fetchDetail('refresh');
+        handleRefresh();
       } else if (index === 1) {
-        setSortBy('default');
+        setSortBy('xbox');
       } else if (index === 2) {
-        setSortBy('score');
+        setSortBy('recent');
       } else if (index === 3) {
+        setSortBy('points');
+      } else if (index === 4) {
         setSortBy('progress');
+      } else if (index === 5) {
+        setSortBy('name');
       }
     },
-    [fetchDetail],
+    [handleRefresh],
   );
 
   useGamepadNavigation({
@@ -495,17 +551,17 @@ function ArchivementDetail({navigation, route}: any) {
     label: string;
     count: number;
   }> = [
-    {key: 'all', label: t('All', {defaultValue: 'All'}), count: counts.all},
+    {key: 'all', label: t('All', {defaultValue: 'All'}), count: stats.all},
     {
       key: 'unlocked',
       label: t('Unlocked', {defaultValue: 'Unlocked'}),
-      count: counts.unlocked,
+      count: stats.unlocked,
     },
-    {key: 'lock', label: t('Lock', {defaultValue: 'Locked'}), count: counts.lock},
+    {key: 'lock', label: t('Lock', {defaultValue: 'Locked'}), count: stats.lock},
   ];
 
   const emptyMessage = searchQuery.trim()
-    ? t('No matching achievements found.', {
+    ? t('No matching achievements', {
         defaultValue: 'No matching achievements found.',
       })
     : current === 'unlocked'
@@ -517,6 +573,103 @@ function ArchivementDetail({navigation, route}: any) {
         defaultValue: 'No locked achievements left.',
       })
     : t('No achievements found.', {defaultValue: 'No achievements found.'});
+
+  const renderListHeader = () => {
+    const showBanner = loadedArtwork.length > 0 && !searchQuery.trim();
+    const showLoadingMore = loading && hasMore;
+    const showInlineError = error && mappedItems.length > 0;
+    if (!showBanner && !showLoadingMore && !showInlineError) {
+      return null;
+    }
+    return (
+      <View style={styles.listHeaderWrap}>
+        {showBanner && (
+          <View
+            style={[
+              styles.bannerCard,
+              isLandscape && styles.bannerCardCompact,
+              {borderColor},
+            ]}>
+            <AchievementImage
+              uris={loadedArtwork}
+              icon="trophy-outline"
+              revision={refreshCount}
+            />
+            <View
+              style={[
+                styles.bannerShade,
+                isLandscape && styles.bannerShadeCompact,
+              ]}>
+              <View style={styles.bannerTopRow}>
+                <Text numberOfLines={1} style={styles.bannerTitle}>
+                  {gameTitle}
+                </Text>
+                <Text style={styles.bannerPercent}>{stats.percent}%</Text>
+              </View>
+              <View style={styles.bannerMetaRow}>
+                <Text numberOfLines={1} style={styles.bannerMeta}>
+                  {stats.unlocked.toLocaleString()} /{' '}
+                  {stats.all.toLocaleString()}{' '}
+                  {t('Unlocked', {defaultValue: 'Unlocked'})}
+                </Text>
+                <Text numberOfLines={1} style={styles.bannerMeta}>
+                  {stats.earnedGs.toLocaleString()} /{' '}
+                  {stats.totalGs.toLocaleString()} G
+                </Text>
+              </View>
+              <View style={styles.bannerTrack}>
+                <View
+                  style={[
+                    styles.bannerFill,
+                    {
+                      width: `${stats.percent}%`,
+                      backgroundColor: primaryColor,
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+          </View>
+        )}
+
+        {showLoadingMore && (
+          <View
+            style={[
+              styles.inlineStatusBar,
+              {backgroundColor: surfaceColor, borderColor},
+            ]}>
+            <ActivityIndicator size="small" color={primaryColor} />
+            <Text style={[styles.inlineStatusText, {color: textMuted}]}>
+              {t('Loading remaining achievements', {
+                defaultValue: 'Loading remaining achievements',
+              })}
+            </Text>
+          </View>
+        )}
+
+        {showInlineError && (
+          <Pressable
+            onPress={handleRetry}
+            style={[
+              styles.inlineStatusBar,
+              {backgroundColor: surfaceColor, borderColor},
+            ]}>
+            <Icon source="alert-circle-outline" size={16} color={textMuted} />
+            <Text
+              numberOfLines={1}
+              style={[styles.inlineStatusText, {color: textMuted}]}>
+              {t('Could not refresh achievements', {
+                defaultValue: 'Could not refresh achievements',
+              })}
+            </Text>
+            <Text style={[styles.inlineRetryText, {color: primaryColor}]}>
+              {t('Retry', {defaultValue: 'Retry'})}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
 
   return (
     <View
@@ -636,10 +789,12 @@ function ArchivementDetail({navigation, route}: any) {
               onPress={() => executeMenuAction(0)}
             />
             <Menu.Item
-              leadingIcon={sortBy === 'default' ? 'check' : 'format-list-bulleted'}
-              title={t('Sort: Default', {defaultValue: 'Sort: Default'})}
+              leadingIcon={sortBy === 'xbox' ? 'check' : 'format-list-bulleted'}
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Xbox order', {
+                defaultValue: 'Xbox',
+              })}`}
               titleStyle={{
-                color: sortBy === 'default' ? primaryColor : textPrimary,
+                color: sortBy === 'xbox' ? primaryColor : textPrimary,
               }}
               style={
                 (isGamepadActive || isTv) && menuFocusedIndex === 1
@@ -649,10 +804,12 @@ function ArchivementDetail({navigation, route}: any) {
               onPress={() => executeMenuAction(1)}
             />
             <Menu.Item
-              leadingIcon={sortBy === 'score' ? 'check' : 'alpha-g-circle-outline'}
-              title={t('Sort: Gamerscore', {defaultValue: 'Sort: Gamerscore'})}
+              leadingIcon={sortBy === 'recent' ? 'check' : 'clock-outline'}
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Last unlock', {
+                defaultValue: 'Recent',
+              })}`}
               titleStyle={{
-                color: sortBy === 'score' ? primaryColor : textPrimary,
+                color: sortBy === 'recent' ? primaryColor : textPrimary,
               }}
               style={
                 (isGamepadActive || isTv) && menuFocusedIndex === 2
@@ -662,10 +819,14 @@ function ArchivementDetail({navigation, route}: any) {
               onPress={() => executeMenuAction(2)}
             />
             <Menu.Item
-              leadingIcon={sortBy === 'progress' ? 'check' : 'percent-outline'}
-              title={t('Sort: Progress', {defaultValue: 'Sort: Progress'})}
+              leadingIcon={
+                sortBy === 'points' ? 'check' : 'alpha-g-circle-outline'
+              }
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Gamerscore', {
+                defaultValue: 'Gamerscore',
+              })}`}
               titleStyle={{
-                color: sortBy === 'progress' ? primaryColor : textPrimary,
+                color: sortBy === 'points' ? primaryColor : textPrimary,
               }}
               style={
                 (isGamepadActive || isTv) && menuFocusedIndex === 3
@@ -673,6 +834,36 @@ function ArchivementDetail({navigation, route}: any) {
                   : undefined
               }
               onPress={() => executeMenuAction(3)}
+            />
+            <Menu.Item
+              leadingIcon={sortBy === 'progress' ? 'check' : 'percent-outline'}
+              title={t('Sort: Progress', {defaultValue: 'Sort: Progress'})}
+              titleStyle={{
+                color: sortBy === 'progress' ? primaryColor : textPrimary,
+              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 4
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(4)}
+            />
+            <Menu.Item
+              leadingIcon={
+                sortBy === 'name' ? 'check' : 'sort-alphabetical-variant'
+              }
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Title A–Z', {
+                defaultValue: 'Name',
+              })}`}
+              titleStyle={{
+                color: sortBy === 'name' ? primaryColor : textPrimary,
+              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 5
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(5)}
             />
           </Menu>
         </View>
@@ -792,31 +983,31 @@ function ArchivementDetail({navigation, route}: any) {
       </View>
 
       {/* States */}
-      {loading && archivements.length === 0 ? (
+      {loading && mappedItems.length === 0 ? (
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={primaryColor} />
           <Text style={[styles.stateText, {color: textMuted}]}>
             {t('Loading...', {defaultValue: 'Loading...'})}
           </Text>
         </View>
-      ) : error && archivements.length === 0 ? (
+      ) : error && mappedItems.length === 0 ? (
         <View style={styles.centerState}>
           <Icon source="alert-circle-outline" size={40} color={textMuted} />
-          <Text style={[styles.stateText, {color: textMuted}]}>{error}</Text>
+          <Text style={[styles.stateText, {color: textMuted}]}>
+            {t('Could not load achievement details', {
+              defaultValue: 'Failed to load achievements. Please try again.',
+            })}
+          </Text>
           <Pressable
             focusable={true}
             accessibilityRole="button"
-            onPress={() => fetchDetail('initial')}
+            onPress={handleRetry}
             style={({pressed}) => [
               styles.retryBtn,
               {backgroundColor: primaryColor},
               pressed && styles.cardPressed,
             ]}>
-            <Text
-              style={[
-                styles.retryBtnText,
-                {color: theme.colors.onPrimary || '#FFFFFF'},
-              ]}>
+            <Text style={[styles.retryBtnText, {color: onPrimaryColor}]}>
               {t('Retry', {defaultValue: 'Retry'})}
             </Text>
           </Pressable>
@@ -839,6 +1030,7 @@ function ArchivementDetail({navigation, route}: any) {
           data={showArchivements}
           numColumns={numColumns}
           keyExtractor={(item, idx) => `${item?.id || idx}`}
+          ListHeaderComponent={renderListHeader()}
           columnWrapperStyle={numColumns > 1 ? styles.columnWrap : undefined}
           contentContainerStyle={[
             styles.listContent,
@@ -850,8 +1042,10 @@ function ArchivementDetail({navigation, route}: any) {
           ]}
           showsVerticalScrollIndicator={false}
           initialNumToRender={8}
-          maxToRenderPerBatch={8}
+          maxToRenderPerBatch={6}
+          updateCellsBatchingPeriod={40}
           windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           onScrollToIndexFailed={({index}) => {
             flatListRef.current?.scrollToOffset({
               offset: Math.max(0, index * 96),
@@ -861,7 +1055,7 @@ function ArchivementDetail({navigation, route}: any) {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => fetchDetail('refresh')}
+              onRefresh={handleRefresh}
               colors={[primaryColor]}
               tintColor={primaryColor}
             />
@@ -982,6 +1176,89 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.3,
+  },
+  listHeaderWrap: {
+    gap: 10,
+    marginBottom: 2,
+  },
+  bannerCard: {
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    minHeight: 98,
+    backgroundColor: '#141B19',
+  },
+  bannerCardCompact: {
+    minHeight: 76,
+  },
+  bannerShade: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 5,
+    backgroundColor: 'rgba(10, 14, 20, 0.76)',
+  },
+  bannerShadeCompact: {
+    paddingVertical: 9,
+    gap: 4,
+  },
+  bannerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bannerTitle: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  bannerPercent: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  bannerMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bannerMeta: {
+    color: 'rgba(255, 255, 255, 0.84)',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  bannerTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  bannerFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  inlineStatusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  inlineStatusText: {
+    flex: 1,
+    fontSize: 12,
+  },
+  inlineRetryText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   listContent: {
     gap: 10,

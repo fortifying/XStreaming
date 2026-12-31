@@ -1,5 +1,5 @@
 import React from 'react';
-import {Image, StyleSheet, View} from 'react-native';
+import {Image, Platform, StyleSheet, View} from 'react-native';
 import {Icon, useTheme} from 'react-native-paper';
 
 function ImageSources({uris, icon}: {uris: string[]; icon?: string}) {
@@ -18,32 +18,51 @@ function ImageSources({uris, icon}: {uris: string[]; icon?: string}) {
         <Image
           key={uri}
           accessible={false}
-          source={{uri}}
+          source={{uri, cache: 'force-cache'}}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
-          onError={() => setIndex(index + 1)}
+          resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
+          fadeDuration={0}
+          onError={() => setIndex(prev => prev + 1)}
         />
       )}
     </View>
   );
 }
 
-export default function AchievementImage({
-  uris,
-  icon,
-  revision = 0,
-}: {
+type AchievementImageProps = {
   uris: string[];
   icon?: string;
   revision?: number;
-}) {
-  return (
-    <ImageSources
-      key={JSON.stringify([revision, uris])}
-      uris={uris}
-      icon={icon}
-    />
+};
+
+function arePropsEqual(
+  prev: AchievementImageProps,
+  next: AchievementImageProps,
+) {
+  if (prev.icon !== next.icon || prev.revision !== next.revision) {
+    return false;
+  }
+  if (prev.uris === next.uris) {
+    return true;
+  }
+  if (prev.uris.length !== next.uris.length) {
+    return false;
+  }
+  for (let i = 0; i < prev.uris.length; i++) {
+    if (prev.uris[i] !== next.uris[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function AchievementImage({uris, icon, revision = 0}: AchievementImageProps) {
+  const key = React.useMemo(
+    () => `${revision}|${uris.join('|')}`,
+    [revision, uris],
   );
+  return <ImageSources key={key} uris={uris} icon={icon} />;
 }
 
 const styles = StyleSheet.create({
@@ -54,3 +73,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
 });
+
+export default React.memo(AchievementImage, arePropsEqual);

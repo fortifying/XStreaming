@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import {Icon} from 'react-native-paper';
+import {useTranslation} from 'react-i18next';
 
 function withAlpha(color: string, alpha: number): string {
   if (!color) {
@@ -57,6 +59,19 @@ export function getAchievementScore(item: any): number {
   return Number.isFinite(num) && num > 0 ? num : 0;
 }
 
+function formatUnlockDate(raw?: string): string {
+  if (!raw) {
+    return '';
+  }
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts) || ts <= 0) {
+    return '';
+  }
+  const d = new Date(ts);
+  const pad = (n: number) => (n < 10 ? '0' + n : String(n));
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 type Props = {
   item: any;
   index?: number;
@@ -87,11 +102,15 @@ const ArchivementItem: React.FC<Props> = React.memo(
     onPress,
     onPressIndex,
   }) => {
+    const {t} = useTranslation();
     const [imgFailed, setImgFailed] = React.useState(false);
 
     const progress = getAchievementProgress(item);
     const percent = Math.floor(progress * 100);
     const isAchieved = item?.progressState === 'Achieved';
+    const unlockDate = isAchieved
+      ? formatUnlockDate(item?.progression?.timeUnlocked)
+      : '';
     const score = getAchievementScore(item);
     const imageUrl = item?.mediaAssets?.[0]?.url || '';
     const thumbSize = isTv ? 72 : 62;
@@ -142,6 +161,7 @@ const ArchivementItem: React.FC<Props> = React.memo(
             <Image
               source={{uri: imageUrl, cache: 'force-cache'}}
               resizeMode="cover"
+              resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
               fadeDuration={0}
               onError={() => setImgFailed(true)}
               style={{
@@ -204,7 +224,29 @@ const ArchivementItem: React.FC<Props> = React.memo(
             </Text>
           ) : null}
 
-          {showProgressBar ? (
+          {isAchieved && unlockDate ? (
+            <View style={styles.unlockedRow}>
+              <View style={styles.unlockDateWrap}>
+                <Icon
+                  source="check-circle-outline"
+                  size={13}
+                  color={primaryColor}
+                />
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={[styles.unlockDateText, {color: textMuted}]}>
+                  {t('Achievement unlocked on', {
+                    date: unlockDate,
+                    defaultValue: 'Unlocked {{date}}',
+                  })}
+                </Text>
+              </View>
+              <Text style={[styles.percentText, {color: primaryColor}]}>
+                100%
+              </Text>
+            </View>
+          ) : showProgressBar ? (
             <View style={styles.progressRow}>
               <View
                 style={[styles.progressTrack, {backgroundColor: trackColor}]}>
@@ -315,6 +357,26 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 12,
     lineHeight: 16,
+  },
+  unlockedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+  },
+  unlockDateWrap: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  unlockDateText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '500',
+    fontVariant: ['tabular-nums'],
   },
   progressRow: {
     flexDirection: 'row',

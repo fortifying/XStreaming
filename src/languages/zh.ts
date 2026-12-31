@@ -801,5 +801,6 @@ export default {
     'Buy to Play': '购买后游玩',
     'Game Pass': 'Game Pass',
     'Playtime: {{time}}': '游玩时长: {{time}}',
+    View: '查看',
   },
 };

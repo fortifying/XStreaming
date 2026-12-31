@@ -3,11 +3,10 @@ import {
   ActivityIndicator,
   BackHandler,
   FlatList,
-  Image,
-  InteractionManager,
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -20,7 +19,17 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {useSelector} from 'react-redux';
 import WebApi from '../web';
-import {gameArtwork} from '../web/achievements';
+import {
+  achievementGameProgress,
+  achievementNumber,
+  detailArtwork,
+  gameArtwork,
+  gamerscoreCompletion,
+  type AchievementArtwork,
+  type AchievementGame,
+} from '../web/achievements';
+import useAchievementPages from '../utils/useAchievementPages';
+import AchievementImage from '../components/AchievementImage';
 import {NavigationProp} from '../types/navigation';
 import {
   useGamepadActiveState,
@@ -32,7 +41,10 @@ import GamepadFooterHints, {
 } from '../components/GamepadFooterHints';
 
 let cachedGames: Record<string, any> | null = null;
-let cachedAchievementHistory: Achievement[] | null = null;
+let cachedAchievementHistory: AchievementGame[] | null = null;
+let cachedTotalGamerscore: number | undefined;
+let cachedArtworkMap: Map<string, AchievementArtwork> | undefined;
+
 const getGames = () => {
   if (!cachedGames) {
     try {
@@ -44,19 +56,17 @@ const getGames = () => {
   return cachedGames;
 };
 
-type Achievement = {
-  name: string;
-  titleId: string;
-  image?: string;
-  lastUnlock: string;
-  currentGamerscore: number;
-  maxGamerscore: number;
-};
+type AchievementFilter = 'all' | 'started' | 'complete' | 'not-started';
+type AchievementSort = 'xbox' | 'recent' | 'score' | 'completion' | 'name';
 
-type AchievementFilter = 'all' | 'in_progress' | 'completed';
-type AchievementSort = 'recent' | 'progress' | 'name';
+const FILTER_ORDER: AchievementFilter[] = [
+  'all',
+  'started',
+  'complete',
+  'not-started',
+];
 
-const FILTER_ORDER: AchievementFilter[] = ['all', 'in_progress', 'completed'];
+const gameKey = (game: AchievementGame) => game.titleId;
 
 function withAlpha(color: string, alpha: number): string {
   if (!color) {
@@ -85,15 +95,6 @@ function withAlpha(color: string, alpha: number): string {
     return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
   }
   return trimmed;
-}
-
-function getProgressRatio(item: Achievement): number {
-  const max = Number(item?.maxGamerscore || 0);
-  const cur = Number(item?.currentGamerscore || 0);
-  if (max <= 0) {
-    return 0;
-  }
-  return Math.max(0, Math.min(1, cur / max));
 }
 
 function normalizeImageUrl(raw: unknown): string {
@@ -173,12 +174,8 @@ function buildXcloudImageLookup() {
   return {byTitleId, byName};
 }
 
-function formatUnlockTime(isoString: string): string {
-  if (!isoString) {
-    return '';
-  }
-  const ts = Date.parse(isoString);
-  if (Number.isNaN(ts)) {
+function formatUnlockTime(ts?: number): string {
+  if (!ts || !Number.isFinite(ts)) {
     return '';
   }
   const d = new Date(ts);
@@ -186,8 +183,54 @@ function formatUnlockTime(isoString: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function compareSpotlight(a: AchievementGame, b: AchievementGame) {
+  const started = (game: AchievementGame) =>
+    Number(achievementGameProgress(game) === 'started');
+  return (
+    started(b) - started(a) ||
+    (b.lastUnlock ?? 0) - (a.lastUnlock ?? 0) ||
+    (gamerscoreCompletion(b) ?? -1) - (gamerscoreCompletion(a) ?? -1)
+  );
+}
+
+function resolveCardImageUris(
+  game: AchievementGame,
+  art: AchievementArtwork | undefined,
+  fallbackGames: Record<string, any> | null,
+  xcloudLookup: {byTitleId: Map<string, string>; byName: Map<string, string>},
+  wide = false,
+): string[] {
+  const urls = [...gameArtwork(game, art, wide)];
+  const mockUrls = fallbackGames?.[game.titleId]?.image_urls;
+  if (mockUrls) {
+    const mockCandidates = wide
+      ? [mockUrls.hero, mockUrls.box_art, mockUrls.poster]
+      : [mockUrls.box_art, mockUrls.poster];
+    for (const raw of mockCandidates) {
+      const normalized = normalizeImageUrl(raw);
+      if (normalized && !urls.includes(normalized)) {
+        urls.push(normalized);
+      }
+    }
+  }
+  const idKey = String(game.titleId || '')
+    .trim()
+    .toLowerCase();
+  const nameKey = normalizeTitleKey(game.name);
+  const xcloudUrl =
+    (idKey && xcloudLookup.byTitleId.get(idKey)) ||
+    (nameKey && xcloudLookup.byName.get(nameKey)) ||
+    '';
+  if (xcloudUrl && !urls.includes(xcloudUrl)) {
+    urls.push(xcloudUrl);
+  }
+  return urls;
+}
+
 interface AchievementCardProps {
-  item: Achievement;
+  item: AchievementGame;
+  imageUris: string[];
+  revision: number;
   isFocused: boolean;
   isTv: boolean;
   surfaceColor: string;
@@ -202,6 +245,8 @@ interface AchievementCardProps {
 const AchievementCard: React.FC<AchievementCardProps> = React.memo(
   ({
     item,
+    imageUris,
+    revision,
     isFocused,
     isTv,
     surfaceColor,
@@ -212,12 +257,13 @@ const AchievementCard: React.FC<AchievementCardProps> = React.memo(
     trackColor,
     onPress,
   }) => {
-    const [imageFailed, setImageFailed] = React.useState(false);
-    const ratio = getProgressRatio(item);
+    const ratio = gamerscoreCompletion(item) ?? 0;
     const percent = Math.floor(ratio * 100);
-    const isCompleted = percent >= 100 && item.maxGamerscore > 0;
+    const isCompleted = achievementGameProgress(item) === 'complete';
     const unlockText = formatUnlockTime(item.lastUnlock);
     const thumbSize = isTv ? 62 : 54;
+    const currentGs = item.currentGamerscore ?? 0;
+    const maxGs = item.maxGamerscore ?? 0;
 
     return (
       <Pressable
@@ -248,28 +294,14 @@ const AchievementCard: React.FC<AchievementCardProps> = React.memo(
             {
               width: thumbSize,
               height: thumbSize,
-              backgroundColor: withAlpha(textMuted, 0.14),
               borderColor,
             },
           ]}>
-          {item.image && !imageFailed ? (
-            <Image
-              source={{uri: item.image, cache: 'force-cache'}}
-              resizeMode="cover"
-              onError={() => setImageFailed(true)}
-              style={{
-                width: thumbSize,
-                height: thumbSize,
-                borderRadius: 10,
-              }}
-            />
-          ) : (
-            <Icon
-              source="trophy-outline"
-              size={24}
-              color={isCompleted ? primaryColor : textMuted}
-            />
-          )}
+          <AchievementImage
+            uris={imageUris}
+            icon="trophy-outline"
+            revision={revision}
+          />
         </View>
 
         <View style={styles.contentCol}>
@@ -294,11 +326,21 @@ const AchievementCard: React.FC<AchievementCardProps> = React.memo(
           </View>
 
           <View style={styles.metaRow}>
-            <Text
-              numberOfLines={1}
-              style={[styles.metaText, {color: textMuted}]}>
-              {item.currentGamerscore} / {item.maxGamerscore} G
-            </Text>
+            <View style={styles.metaLeft}>
+              <Text
+                numberOfLines={1}
+                style={[styles.metaText, {color: textMuted}]}>
+                {currentGs.toLocaleString()} / {maxGs.toLocaleString()} G
+              </Text>
+              {item.earnedAchievements !== undefined && (
+                <View style={styles.unlockChip}>
+                  <Icon source="trophy-outline" size={12} color={textMuted} />
+                  <Text style={[styles.metaText, {color: textMuted}]}>
+                    {item.earnedAchievements.toLocaleString()}
+                  </Text>
+                </View>
+              )}
+            </View>
             {unlockText ? (
               <Text
                 numberOfLines={1}
@@ -336,7 +378,7 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
   const numColumns = isTv || width >= 900 ? 2 : 1;
 
   const primaryColor = theme.colors.primary;
-  const bgColor = theme.colors.background;
+  const onPrimaryColor = theme.colors.onPrimary || '#FFFFFF';
   const surfaceColor = isLight
     ? theme.colors.elevation?.level1 || theme.colors.surface
     : theme.colors.elevation?.level2 || theme.colors.surfaceVariant;
@@ -353,14 +395,35 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
   const activeTabBg = withAlpha(primaryColor, isLight ? 0.14 : 0.2);
   const activeTabBorder = withAlpha(primaryColor, isLight ? 0.35 : 0.42);
 
-  const [loading, setLoading] = React.useState(false);
-  const [refreshing, setRefreshing] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [archivements, setArchivements] = React.useState<Achievement[]>(
-    () => cachedAchievementHistory || [],
+  const webToken = useSelector((state: any) => state.webToken);
+  const webApi = React.useMemo(() => new WebApi(webToken), [webToken]);
+
+  const fetchPage = React.useCallback(
+    (cursor: string | undefined, signal: AbortSignal) =>
+      webApi.getAchievementGames(cursor, signal),
+    [webApi],
   );
+  const {items, loading, refreshing, error, hasMore, load} =
+    useAchievementPages(fetchPage, gameKey);
+
+  React.useEffect(() => {
+    if (items.length > 0) {
+      cachedAchievementHistory = items;
+    }
+  }, [items]);
+
+  const activeItems =
+    items.length > 0 ? items : cachedAchievementHistory || [];
+
+  const [artwork, setArtwork] = React.useState<
+    Map<string, AchievementArtwork> | undefined
+  >(() => cachedArtworkMap);
+  const [gamerscore, setGamerscore] = React.useState<number | undefined>(
+    () => cachedTotalGamerscore,
+  );
+  const [refreshCount, setRefreshCount] = React.useState(0);
   const [filter, setFilter] = React.useState<AchievementFilter>('all');
-  const [sortBy, setSortBy] = React.useState<AchievementSort>('recent');
+  const [sortBy, setSortBy] = React.useState<AchievementSort>('xbox');
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [menuVisible, setMenuVisible] = React.useState(false);
@@ -368,117 +431,41 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
   const [isGamepadActive, setIsGamepadActive] = useGamepadActiveState();
   const [focusedIndex, setFocusedIndex] = React.useState(0);
 
-  const listRef = React.useRef<FlatList>(null);
+  const listRef = React.useRef<FlatList<AchievementGame>>(null);
   const searchInputRef = React.useRef<TextInput>(null);
-  const webToken = useSelector((state: any) => state.webToken);
+  const fallbackGames = React.useMemo(() => getGames(), []);
+  const xcloudLookup = React.useMemo(() => buildXcloudImageLookup(), []);
 
   React.useLayoutEffect(() => {
     (navigation as any).setOptions?.({headerShown: false});
   }, [navigation]);
 
-  const fetchAchievements = React.useCallback(
-    async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'initial') {
-        if (!cachedAchievementHistory || cachedAchievementHistory.length === 0) {
-          setLoading(true);
-        }
-        setError(null);
-      } else {
-        setRefreshing(true);
-        setError(null);
-      }
-      try {
-        const webApi = new WebApi(webToken);
-        const byTitleId = new Map<string, Achievement>();
-        const seen = new Set<string | undefined>();
-        let cursor: string | undefined;
-        const artworkPromise = webApi.getAchievementArtwork().catch(() => null);
-        do {
-          const page = await webApi.getAchievementGames(cursor);
-          seen.add(cursor);
-          page.items.forEach(game => {
-            byTitleId.set(game.titleId, {
-              titleId: game.titleId,
-              name: game.name,
-              image: game.displayImage,
-              lastUnlock: game.lastUnlock
-                ? new Date(game.lastUnlock).toISOString()
-                : '',
-              currentGamerscore: game.currentGamerscore ?? 0,
-              maxGamerscore: game.maxGamerscore ?? 0,
-            });
-          });
-          cursor = page.next && !seen.has(page.next) ? page.next : undefined;
-        } while (cursor);
-        const artworkMap = await artworkPromise;
-        const list: Achievement[] = Array.from(byTitleId.values());
-        const fallbackGames = getGames();
-        const xcloudLookup = buildXcloudImageLookup();
-        list.forEach(item => {
-          if (artworkMap) {
-            const art = artworkMap.get(item.titleId);
-            const urls = gameArtwork(
-              {
-                titleId: item.titleId,
-                name: item.name,
-                displayImage: item.image,
-              },
-              art,
-              false,
-            );
-            if (urls.length > 0) {
-              item.image = urls[0];
-            }
-          }
-          if (
-            !item.image &&
-            fallbackGames &&
-            fallbackGames[item.titleId] &&
-            fallbackGames[item.titleId].image_urls
-          ) {
-            item.image =
-              fallbackGames[item.titleId].image_urls.box_art ||
-              fallbackGames[item.titleId].image_urls.poster;
-          }
-          if (!item.image) {
-            const idKey = String(item.titleId || '')
-              .trim()
-              .toLowerCase();
-            const nameKey = normalizeTitleKey(item.name);
-            const fallbackUrl =
-              (idKey && xcloudLookup.byTitleId.get(idKey)) ||
-              (nameKey && xcloudLookup.byName.get(nameKey)) ||
-              '';
-            if (fallbackUrl) {
-              item.image = fallbackUrl;
-            }
-          }
-        });
-        cachedAchievementHistory = list;
-        setArchivements(list);
-      } catch {
-        setError(
-          t('Failed to load achievements. Please try again.', {
-            defaultValue: 'Failed to load achievements. Please try again.',
-          }),
-        );
-      } finally {
-        if (mode === 'initial') {
-          setLoading(false);
-        } else {
-          setRefreshing(false);
-        }
-      }
-    },
-    [webToken, t],
-  );
-
   React.useEffect(() => {
-    const task = InteractionManager.runAfterInteractions(() => {
-      fetchAchievements('initial');
-    });
-    return () => task.cancel();
-  }, [webToken]);
+    const controller = new AbortController();
+    const {signal} = controller;
+    webApi
+      .getAchievementArtwork(signal)
+      .then(value => {
+        if (!signal.aborted) {
+          cachedArtworkMap = value;
+          setArtwork(value);
+        }
+      })
+      .catch(() => {});
+    webApi
+      .getUserProfile(signal)
+      .then(profile => {
+        if (!signal.aborted) {
+          const parsed = achievementNumber(profile.Gamerscore);
+          if (parsed !== undefined) {
+            cachedTotalGamerscore = parsed;
+            setGamerscore(parsed);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [webApi, refreshCount]);
 
   React.useEffect(() => {
     if (searchOpen) {
@@ -488,51 +475,91 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
     }
   }, [searchOpen]);
 
-  const counts = React.useMemo(() => {
-    let completed = 0;
-    for (const item of archivements) {
-      if (getProgressRatio(item) >= 1 && item.maxGamerscore > 0) {
-        completed += 1;
+  const {
+    visibleItems,
+    spotlight,
+    counts,
+    completeCount,
+    unlockedCount,
+    missingUnlocks,
+  } = React.useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    const visible: AchievementGame[] = [];
+    let featured: AchievementGame | undefined;
+    let started = 0;
+    let complete = 0;
+    let notStarted = 0;
+    let unlocked = 0;
+    let missing = false;
+
+    for (const game of activeItems) {
+      const progress = achievementGameProgress(game);
+      if (progress === 'complete') {
+        complete += 1;
+      } else if (progress === 'started') {
+        started += 1;
+      } else if (progress === 'not-started') {
+        notStarted += 1;
       }
+      if (game.earnedAchievements === undefined) {
+        missing = true;
+      } else {
+        unlocked += game.earnedAchievements;
+      }
+
+      if (!featured || compareSpotlight(game, featured) < 0) {
+        featured = game;
+      }
+
+      if (filter !== 'all' && progress !== filter) {
+        continue;
+      }
+      if (query && !game.name.toLocaleLowerCase().includes(query)) {
+        continue;
+      }
+      visible.push(game);
     }
+
+    if (sortBy !== 'xbox') {
+      visible.sort((a, b) => {
+        const nameCmp = a.name.localeCompare(b.name);
+        switch (sortBy) {
+          case 'recent':
+            return (b.lastUnlock ?? 0) - (a.lastUnlock ?? 0) || nameCmp;
+          case 'score':
+            return (
+              (b.currentGamerscore ?? -1) - (a.currentGamerscore ?? -1) ||
+              nameCmp
+            );
+          case 'completion':
+            return (
+              (gamerscoreCompletion(b) ?? -1) -
+                (gamerscoreCompletion(a) ?? -1) || nameCmp
+            );
+          default:
+            return nameCmp;
+        }
+      });
+    }
+
     return {
-      all: archivements.length,
-      in_progress: archivements.length - completed,
-      completed,
+      visibleItems: visible,
+      spotlight: featured,
+      counts: {
+        all: activeItems.length,
+        started,
+        complete,
+        'not-started': notStarted,
+      },
+      completeCount: complete,
+      unlockedCount: unlocked,
+      missingUnlocks: missing,
     };
-  }, [archivements]);
+  }, [activeItems, filter, searchQuery, sortBy]);
 
-  const visibleItems = React.useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const filtered = archivements.filter(item => {
-      const completed =
-        getProgressRatio(item) >= 1 && item.maxGamerscore > 0;
-      if (filter === 'completed' && !completed) {
-        return false;
-      }
-      if (filter === 'in_progress' && completed) {
-        return false;
-      }
-      if (query) {
-        return String(item.name || '').toLowerCase().includes(query);
-      }
-      return true;
-    });
-
-    const sorted = [...filtered];
-    sorted.sort((a, b) => {
-      if (sortBy === 'name') {
-        return String(a.name || '').localeCompare(String(b.name || ''));
-      }
-      if (sortBy === 'progress') {
-        return getProgressRatio(b) - getProgressRatio(a);
-      }
-      const aTs = Date.parse(a.lastUnlock || '') || 0;
-      const bTs = Date.parse(b.lastUnlock || '') || 0;
-      return bTs - aTs;
-    });
-    return sorted;
-  }, [archivements, filter, searchQuery, sortBy]);
+  const showSpotlight = Boolean(
+    spotlight && filter === 'all' && !searchQuery.trim(),
+  );
 
   React.useEffect(() => {
     setFocusedIndex(0);
@@ -542,8 +569,34 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
     if (visibleItems.length === 0) {
       return;
     }
-    setFocusedIndex(prev => Math.min(prev, visibleItems.length - 1));
-  }, [visibleItems.length]);
+    setFocusedIndex(prev => {
+      const minIdx = showSpotlight ? -1 : 0;
+      return Math.max(minIdx, Math.min(prev, visibleItems.length - 1));
+    });
+  }, [visibleItems.length, showSpotlight]);
+
+  const handleRefresh = React.useCallback(() => {
+    load(false, true);
+    setRefreshCount(count => count + 1);
+  }, [load]);
+
+  const handleRetry = React.useCallback(() => {
+    load(hasMore);
+  }, [load, hasMore]);
+
+  const openGame = React.useCallback(
+    (game: AchievementGame) => {
+      const artUrls = detailArtwork(artwork?.get(game.titleId));
+      navigation.navigate('AchivementDetail', {
+        name: game.name,
+        titleId: game.titleId,
+        artwork: artUrls.length > 0 ? artUrls : undefined,
+        currentGamerscore: game.currentGamerscore,
+        maxGamerscore: game.maxGamerscore,
+      });
+    },
+    [artwork, navigation],
+  );
 
   const cycleFilter = React.useCallback((delta: number) => {
     setFilter(prev => {
@@ -575,21 +628,25 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
     return () => sub.remove();
   }, [closeOverlayOrGoBack]);
 
-  const menuItemCount = 4;
+  const menuItemCount = 6;
   const executeMenuAction = React.useCallback(
     (index: number) => {
       setMenuVisible(false);
       if (index === 0) {
-        fetchAchievements('refresh');
+        handleRefresh();
       } else if (index === 1) {
-        setSortBy('recent');
+        setSortBy('xbox');
       } else if (index === 2) {
-        setSortBy('progress');
+        setSortBy('recent');
       } else if (index === 3) {
+        setSortBy('score');
+      } else if (index === 4) {
+        setSortBy('completion');
+      } else if (index === 5) {
         setSortBy('name');
       }
     },
-    [fetchAchievements],
+    [handleRefresh],
   );
 
   useGamepadNavigation({
@@ -598,19 +655,31 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
         setMenuFocusedIndex(prev => (prev - 1 + menuItemCount) % menuItemCount);
         return;
       }
-      setFocusedIndex(prev => Math.max(0, prev - numColumns));
+      setFocusedIndex(prev => {
+        if (prev < 0) {
+          return -1;
+        }
+        if (prev < numColumns && showSpotlight) {
+          listRef.current?.scrollToOffset({offset: 0, animated: true});
+          return -1;
+        }
+        return Math.max(0, prev - numColumns);
+      });
     },
     onDown: () => {
       if (menuVisible) {
         setMenuFocusedIndex(prev => (prev + 1) % menuItemCount);
         return;
       }
-      setFocusedIndex(prev =>
-        Math.min(Math.max(0, visibleItems.length - 1), prev + numColumns),
-      );
+      setFocusedIndex(prev => {
+        if (prev < 0) {
+          return 0;
+        }
+        return Math.min(Math.max(0, visibleItems.length - 1), prev + numColumns);
+      });
     },
     onLeft: () => {
-      if (menuVisible) {
+      if (menuVisible || focusedIndex < 0) {
         return;
       }
       if (numColumns > 1) {
@@ -618,7 +687,7 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
       }
     },
     onRight: () => {
-      if (menuVisible) {
+      if (menuVisible || focusedIndex < 0) {
         return;
       }
       if (numColumns > 1) {
@@ -691,12 +760,13 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
         executeMenuAction(menuFocusedIndex);
         return;
       }
+      if (focusedIndex === -1 && spotlight) {
+        openGame(spotlight);
+        return;
+      }
       const target = visibleItems[focusedIndex];
       if (target) {
-        navigation.navigate('AchivementDetail', {
-          name: target.name,
-          titleId: target.titleId,
-        });
+        openGame(target);
       }
     },
     onBack: closeOverlayOrGoBack,
@@ -741,24 +811,319 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
   }> = [
     {key: 'all', label: t('All', {defaultValue: 'All'}), count: counts.all},
     {
-      key: 'in_progress',
+      key: 'started',
       label: t('In progress', {defaultValue: 'In progress'}),
-      count: counts.in_progress,
+      count: counts.started,
     },
     {
-      key: 'completed',
+      key: 'complete',
       label: t('Completed', {defaultValue: 'Completed'}),
-      count: counts.completed,
+      count: counts.complete,
+    },
+    {
+      key: 'not-started',
+      label: t('No unlocks', {defaultValue: 'No unlocks'}),
+      count: counts['not-started'],
     },
   ];
 
   const emptyMessage = searchQuery.trim()
-    ? t('No matching games found.', {defaultValue: 'No matching games found.'})
-    : filter === 'completed'
+    ? t('No matching achievement games', {
+        defaultValue: 'No matching games found.',
+      })
+    : filter === 'complete'
     ? t('No completed games yet.', {defaultValue: 'No completed games yet.'})
-    : filter === 'in_progress'
+    : filter === 'started'
     ? t('No games in progress.', {defaultValue: 'No games in progress.'})
-    : t('No achievements found.', {defaultValue: 'No achievements found.'});
+    : filter === 'not-started'
+    ? t('No matching achievement games', {
+        defaultValue: 'No unstarted games found.',
+      })
+    : t('No achievement game history', {
+        defaultValue: 'No achievements found.',
+      });
+
+  const imageUrisById = React.useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const game of visibleItems) {
+      map.set(
+        game.titleId,
+        resolveCardImageUris(
+          game,
+          artwork?.get(game.titleId),
+          fallbackGames,
+          xcloudLookup,
+          false,
+        ),
+      );
+    }
+    return map;
+  }, [visibleItems, artwork, fallbackGames, xcloudLookup]);
+
+  const handlePressCard = React.useCallback(
+    (index: number, item: AchievementGame) => {
+      setFocusedIndex(index);
+      openGame(item);
+    },
+    [openGame],
+  );
+
+  const renderGameCard = React.useCallback(
+    ({item, index}: {item: AchievementGame; index: number}) => {
+      const isFocused = (isGamepadActive || isTv) && focusedIndex === index;
+      const imageUris = imageUrisById.get(item.titleId) || [];
+      return (
+        <View style={numColumns > 1 ? styles.gridItemWrap : undefined}>
+          <AchievementCard
+            item={item}
+            imageUris={imageUris}
+            revision={refreshCount}
+            isFocused={isFocused}
+            isTv={isTv}
+            surfaceColor={surfaceColor}
+            textPrimary={textPrimary}
+            textMuted={textMuted}
+            borderColor={borderColor}
+            primaryColor={primaryColor}
+            trackColor={trackColor}
+            onPress={() => handlePressCard(index, item)}
+          />
+        </View>
+      );
+    },
+    [
+      isGamepadActive,
+      isTv,
+      focusedIndex,
+      imageUrisById,
+      numColumns,
+      refreshCount,
+      surfaceColor,
+      textPrimary,
+      textMuted,
+      borderColor,
+      primaryColor,
+      trackColor,
+      handlePressCard,
+    ],
+  );
+
+  const spotlightUris = React.useMemo(
+    () =>
+      spotlight
+        ? resolveCardImageUris(
+            spotlight,
+            artwork?.get(spotlight.titleId),
+            fallbackGames,
+            xcloudLookup,
+            true,
+          )
+        : [],
+    [spotlight, artwork, fallbackGames, xcloudLookup],
+  );
+
+  const renderListHeader = () => {
+    if (activeItems.length === 0 || searchQuery.trim().length > 0) {
+      return null;
+    }
+    const spotlightRatio = spotlight ? gamerscoreCompletion(spotlight) ?? 0 : 0;
+    const spotlightPercent = Math.floor(spotlightRatio * 100);
+    const spotlightFocused = (isGamepadActive || isTv) && focusedIndex === -1;
+
+    return (
+      <View style={styles.listHeaderWrap}>
+        {/* Compact Gamerscore & Progress Summary Strip */}
+        <View
+          style={[
+            styles.summaryStrip,
+            {backgroundColor: surfaceColor, borderColor},
+          ]}>
+          <View style={styles.summaryCell}>
+            <Icon source="medal-outline" size={16} color={primaryColor} />
+            <View style={styles.summaryCellText}>
+              <Text
+                numberOfLines={1}
+                style={[styles.summaryValue, {color: textPrimary}]}>
+                {gamerscore !== undefined ? gamerscore.toLocaleString() : '—'}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.summaryLabel, {color: textMuted}]}>
+                {isLandscape
+                  ? t('Total Gamerscore', {defaultValue: 'Total Gamerscore'})
+                  : t('Gamerscore', {defaultValue: 'Gamerscore'})}
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[styles.summaryDivider, {backgroundColor: borderColor}]}
+          />
+
+          <View style={styles.summaryCell}>
+            <Icon source="trophy-outline" size={16} color={primaryColor} />
+            <View style={styles.summaryCellText}>
+              <Text
+                numberOfLines={1}
+                style={[styles.summaryValue, {color: textPrimary}]}>
+                {unlockedCount.toLocaleString()}
+                {hasMore || missingUnlocks ? '+' : ''}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.summaryLabel, {color: textMuted}]}>
+                {isLandscape
+                  ? t('Achievements unlocked', {
+                      defaultValue: 'Achievements unlocked',
+                    })
+                  : t('Unlocked', {defaultValue: 'Unlocked'})}
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[styles.summaryDivider, {backgroundColor: borderColor}]}
+          />
+
+          <View style={styles.summaryCell}>
+            <Icon
+              source="check-decagram-outline"
+              size={16}
+              color={primaryColor}
+            />
+            <View style={styles.summaryCellText}>
+              <Text
+                numberOfLines={1}
+                style={[styles.summaryValue, {color: textPrimary}]}>
+                {completeCount.toLocaleString()}
+                {hasMore ? '+' : ''}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.summaryLabel, {color: textMuted}]}>
+                {isLandscape
+                  ? t('Full Gamerscore', {defaultValue: 'Full Gamerscore'})
+                  : t('Completed', {defaultValue: 'Completed'})}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Compact Spotlight Card */}
+        {showSpotlight && spotlight && (
+          <Pressable
+            focusable={true}
+            accessibilityRole="button"
+            accessibilityLabel={`${spotlight.name}, ${spotlightPercent}%`}
+            onPress={() => {
+              setFocusedIndex(-1);
+              openGame(spotlight);
+            }}
+            style={({pressed}) => [
+              styles.spotlightCard,
+              isLandscape && styles.spotlightCardCompact,
+              {
+                borderColor: spotlightFocused ? primaryColor : borderColor,
+                borderWidth: spotlightFocused ? 2 : StyleSheet.hairlineWidth,
+              },
+              pressed && styles.cardPressed,
+            ]}>
+            <AchievementImage
+              uris={spotlightUris}
+              icon="trophy-outline"
+              revision={refreshCount}
+            />
+            <View
+              style={[
+                styles.spotlightShade,
+                isLandscape && styles.spotlightShadeCompact,
+              ]}>
+              <View style={styles.spotlightInfo}>
+                <Text numberOfLines={1} style={styles.spotlightEyebrow}>
+                  {t(
+                    achievementGameProgress(spotlight) === 'started'
+                      ? 'Continue your achievement hunt'
+                      : 'Explore your achievement history',
+                    {defaultValue: 'Continue your achievement hunt'},
+                  )}
+                </Text>
+                <Text numberOfLines={1} style={styles.spotlightTitle}>
+                  {spotlight.name}
+                </Text>
+                <View style={styles.spotlightMetaRow}>
+                  <Text numberOfLines={1} style={styles.spotlightMeta}>
+                    {(spotlight.currentGamerscore ?? 0).toLocaleString()} /{' '}
+                    {(spotlight.maxGamerscore ?? 0).toLocaleString()} G ·{' '}
+                    {spotlightPercent}%
+                  </Text>
+                  <View style={styles.spotlightTrack}>
+                    <View
+                      style={[
+                        styles.spotlightFill,
+                        {
+                          width: `${spotlightPercent}%`,
+                          backgroundColor: primaryColor,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.spotlightCta,
+                  {backgroundColor: primaryColor},
+                ]}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.spotlightCtaText, {color: onPrimaryColor}]}>
+                  {isLandscape
+                    ? t('View achievements', {defaultValue: 'View achievements'})
+                    : t('View', {defaultValue: 'View'})}
+                </Text>
+                <Icon source="chevron-right" size={16} color={onPrimaryColor} />
+              </View>
+            </View>
+          </Pressable>
+        )}
+
+        {/* Non-blocking status banner while more pages load or partial error */}
+        {loading && hasMore && (
+          <View
+            style={[
+              styles.inlineStatusBar,
+              {backgroundColor: surfaceColor, borderColor},
+            ]}>
+            <ActivityIndicator size="small" color={primaryColor} />
+            <Text style={[styles.inlineStatusText, {color: textMuted}]}>
+              {t('Loading...', {defaultValue: 'Loading...'})}
+            </Text>
+          </View>
+        )}
+        {error && activeItems.length > 0 && (
+          <Pressable
+            onPress={handleRetry}
+            style={[
+              styles.inlineStatusBar,
+              {backgroundColor: surfaceColor, borderColor},
+            ]}>
+            <Icon source="alert-circle-outline" size={16} color={textMuted} />
+            <Text
+              numberOfLines={1}
+              style={[styles.inlineStatusText, {color: textMuted}]}>
+              {t('Could not refresh achievements', {
+                defaultValue: 'Could not refresh achievements',
+              })}
+            </Text>
+            <Text style={[styles.inlineRetryText, {color: primaryColor}]}>
+              {t('Retry', {defaultValue: 'Retry'})}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
 
   return (
     <View
@@ -877,10 +1242,12 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
               onPress={() => executeMenuAction(0)}
             />
             <Menu.Item
-              leadingIcon={sortBy === 'recent' ? 'check' : 'clock-outline'}
-              title={t('Sort: Recent', {defaultValue: 'Sort: Recent'})}
+              leadingIcon={sortBy === 'xbox' ? 'check' : 'format-list-bulleted'}
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Xbox order', {
+                defaultValue: 'Xbox',
+              })}`}
               titleStyle={{
-                color: sortBy === 'recent' ? primaryColor : textPrimary,
+                color: sortBy === 'xbox' ? primaryColor : textPrimary,
               }}
               style={
                 (isGamepadActive || isTv) && menuFocusedIndex === 1
@@ -890,10 +1257,12 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
               onPress={() => executeMenuAction(1)}
             />
             <Menu.Item
-              leadingIcon={sortBy === 'progress' ? 'check' : 'percent-outline'}
-              title={t('Sort: Progress', {defaultValue: 'Sort: Progress'})}
+              leadingIcon={sortBy === 'recent' ? 'check' : 'clock-outline'}
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Last unlock', {
+                defaultValue: 'Recent',
+              })}`}
               titleStyle={{
-                color: sortBy === 'progress' ? primaryColor : textPrimary,
+                color: sortBy === 'recent' ? primaryColor : textPrimary,
               }}
               style={
                 (isGamepadActive || isTv) && menuFocusedIndex === 2
@@ -904,11 +1273,14 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
             />
             <Menu.Item
               leadingIcon={
-                sortBy === 'name' ? 'check' : 'sort-alphabetical-variant'
+                sortBy === 'score' ? 'check' : 'alpha-g-circle-outline'
               }
-              title={t('Sort: Name', {defaultValue: 'Sort: Name'})}
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t(
+                'Gamerscore earned',
+                {defaultValue: 'Gamerscore'},
+              )}`}
               titleStyle={{
-                color: sortBy === 'name' ? primaryColor : textPrimary,
+                color: sortBy === 'score' ? primaryColor : textPrimary,
               }}
               style={
                 (isGamepadActive || isTv) && menuFocusedIndex === 3
@@ -916,6 +1288,41 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
                   : undefined
               }
               onPress={() => executeMenuAction(3)}
+            />
+            <Menu.Item
+              leadingIcon={
+                sortBy === 'completion' ? 'check' : 'percent-outline'
+              }
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t(
+                'Gamerscore progress',
+                {defaultValue: 'Progress'},
+              )}`}
+              titleStyle={{
+                color: sortBy === 'completion' ? primaryColor : textPrimary,
+              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 4
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(4)}
+            />
+            <Menu.Item
+              leadingIcon={
+                sortBy === 'name' ? 'check' : 'sort-alphabetical-variant'
+              }
+              title={`${t('Sort', {defaultValue: 'Sort'})}: ${t('Title A–Z', {
+                defaultValue: 'Name',
+              })}`}
+              titleStyle={{
+                color: sortBy === 'name' ? primaryColor : textPrimary,
+              }}
+              style={
+                (isGamepadActive || isTv) && menuFocusedIndex === 5
+                  ? {backgroundColor: activeTabBg}
+                  : undefined
+              }
+              onPress={() => executeMenuAction(5)}
             />
           </Menu>
         </View>
@@ -959,8 +1366,11 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
       )}
 
       {/* Filter Tabs */}
-      <View
-        style={[
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={[
           styles.filterRow,
           {paddingHorizontal: horizontalPadding},
           isLandscape && styles.filterRowCompact,
@@ -1030,34 +1440,34 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
             </Text>
           </View>
         )}
-      </View>
+      </ScrollView>
 
       {/* States */}
-      {loading && archivements.length === 0 ? (
+      {loading && activeItems.length === 0 ? (
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={primaryColor} />
           <Text style={[styles.stateText, {color: textMuted}]}>
             {t('Loading...', {defaultValue: 'Loading...'})}
           </Text>
         </View>
-      ) : error && archivements.length === 0 ? (
+      ) : error && activeItems.length === 0 ? (
         <View style={styles.centerState}>
           <Icon source="alert-circle-outline" size={40} color={textMuted} />
-          <Text style={[styles.stateText, {color: textMuted}]}>{error}</Text>
+          <Text style={[styles.stateText, {color: textMuted}]}>
+            {t('Could not load achievement games', {
+              defaultValue: 'Failed to load achievements. Please try again.',
+            })}
+          </Text>
           <Pressable
             focusable={true}
             accessibilityRole="button"
-            onPress={() => fetchAchievements('initial')}
+            onPress={handleRetry}
             style={({pressed}) => [
               styles.retryBtn,
               {backgroundColor: primaryColor},
               pressed && styles.cardPressed,
             ]}>
-            <Text
-              style={[
-                styles.retryBtnText,
-                {color: theme.colors.onPrimary || '#FFFFFF'},
-              ]}>
+            <Text style={[styles.retryBtnText, {color: onPrimaryColor}]}>
               {t('Retry', {defaultValue: 'Retry'})}
             </Text>
           </Pressable>
@@ -1065,9 +1475,7 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
       ) : visibleItems.length === 0 ? (
         <View style={styles.centerState}>
           <Icon
-            source={
-              searchQuery.trim() ? 'magnify-close' : 'trophy-outline'
-            }
+            source={searchQuery.trim() ? 'magnify-close' : 'trophy-outline'}
             size={42}
             color={textMuted}
           />
@@ -1081,7 +1489,8 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
           ref={listRef}
           data={visibleItems}
           numColumns={numColumns}
-          keyExtractor={(item, idx) => `${item.titleId || idx}`}
+          keyExtractor={gameKey}
+          ListHeaderComponent={renderListHeader()}
           columnWrapperStyle={numColumns > 1 ? styles.columnWrap : undefined}
           contentContainerStyle={[
             styles.listContent,
@@ -1092,8 +1501,11 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
             },
           ]}
           showsVerticalScrollIndicator={false}
-          initialNumToRender={10}
-          windowSize={7}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          updateCellsBatchingPeriod={40}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
           onScrollToIndexFailed={({index}) => {
             listRef.current?.scrollToOffset({
               offset: Math.max(0, index * 86),
@@ -1103,37 +1515,12 @@ function AchivementScreen({navigation}: {navigation: NavigationProp}) {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => fetchAchievements('refresh')}
+              onRefresh={handleRefresh}
               colors={[primaryColor]}
               tintColor={primaryColor}
             />
           }
-          renderItem={({item, index}) => {
-            const isFocused =
-              (isGamepadActive || isTv) && focusedIndex === index;
-            return (
-              <View style={numColumns > 1 ? styles.gridItemWrap : undefined}>
-                <AchievementCard
-                  item={item}
-                  isFocused={isFocused}
-                  isTv={isTv}
-                  surfaceColor={surfaceColor}
-                  textPrimary={textPrimary}
-                  textMuted={textMuted}
-                  borderColor={borderColor}
-                  primaryColor={primaryColor}
-                  trackColor={trackColor}
-                  onPress={() => {
-                    setFocusedIndex(index);
-                    navigation.navigate('AchivementDetail', {
-                      name: item.name,
-                      titleId: item.titleId,
-                    });
-                  }}
-                />
-              </View>
-            );
-          }}
+          renderItem={renderGameCard}
         />
       )}
 
@@ -1195,7 +1582,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   searchWrap: {
-    paddingBottom: 10,
+    paddingBottom: 8,
   },
   searchBox: {
     flexDirection: 'row',
@@ -1211,21 +1598,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     paddingVertical: 0,
   },
+  filterScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingTop: 4,
-    paddingBottom: 12,
+    paddingBottom: 10,
+    minHeight: 46,
   },
   filterRowCompact: {
     paddingBottom: 8,
+    minHeight: 44,
   },
   filterTab: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
@@ -1247,6 +1640,137 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.3,
+  },
+  listHeaderWrap: {
+    gap: 10,
+    marginBottom: 2,
+  },
+  summaryStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  summaryCell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minWidth: 0,
+    paddingHorizontal: 4,
+  },
+  summaryCellText: {
+    minWidth: 0,
+    flexShrink: 1,
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    lineHeight: 18,
+  },
+  summaryLabel: {
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  summaryDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
+  },
+  spotlightCard: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    minHeight: 92,
+    backgroundColor: '#141B19',
+  },
+  spotlightCardCompact: {
+    minHeight: 78,
+  },
+  spotlightShade: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(10, 14, 20, 0.76)',
+  },
+  spotlightShadeCompact: {
+    paddingVertical: 9,
+  },
+  spotlightInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  spotlightEyebrow: {
+    color: 'rgba(255, 255, 255, 0.76)',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  spotlightTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+  },
+  spotlightMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  spotlightMeta: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  spotlightTrack: {
+    flex: 1,
+    maxWidth: 110,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
+  },
+  spotlightFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  spotlightCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingLeft: 12,
+    paddingRight: 8,
+    paddingVertical: 7,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  spotlightCtaText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  inlineStatusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  inlineStatusText: {
+    flex: 1,
+    fontSize: 12,
+  },
+  inlineRetryText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   listContent: {
     gap: 10,
@@ -1320,6 +1844,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  metaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
+  },
+  unlockChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
   metaText: {
     fontSize: 12,
