@@ -3940,9 +3940,16 @@ function CloudScreen({ navigation, route }: any) {
 
     const curSec = availableSections.find(s => s.id === focusedSection);
     if (curSec) {
-      const isShowAllCardFocused =
+      const isFooterFocused =
         curSec.hasMore && focusedIndex === curSec.data.length;
-      if (isShowAllCardFocused) {
+      if (isFooterFocused) {
+        if (focusedSection === 'grid') {
+          return [
+            { button: 'A', label: t('Load more') },
+            { button: 'Y', label: t('Sort') },
+            { button: 'B', label: t('Back') },
+          ];
+        }
         return [
           { button: 'A', label: t('Show all') },
           { button: 'B', label: t('Back') },
