@@ -1029,7 +1029,11 @@ function StreamScreen({ navigation, route }: any) {
                 const isShowReport =
                   String(currentSettings.show_session_report) === 'true';
                 const sessionReport = isShowReport
-                  ? sessionStatsTracker.finishSession()
+                  ? sessionStatsTracker.finishSession({
+                  endedDuringAd: Boolean(
+                    isFreeTierWithAds && isAdPlayingRef.current,
+                  ),
+                })
                   : undefined;
                 const dest =
                   route.params?.streamType === 'cloud' ? 'Cloud' : 'Home';
@@ -1046,7 +1050,11 @@ function StreamScreen({ navigation, route }: any) {
             const isShowReport =
               String(currentSettings.show_session_report) === 'true';
             const sessionReport = isShowReport
-              ? sessionStatsTracker.finishSession()
+              ? sessionStatsTracker.finishSession({
+                  endedDuringAd: Boolean(
+                    isFreeTierWithAds && isAdPlayingRef.current,
+                  ),
+                })
               : undefined;
             const dest =
               route.params?.streamType === 'cloud' ? 'Cloud' : 'Home';
@@ -1194,7 +1202,11 @@ function StreamScreen({ navigation, route }: any) {
         const isShowReport =
           String(currentSettings.show_session_report) === 'true';
         const sessionReport = isShowReport
-          ? sessionStatsTracker.finishSession()
+          ? sessionStatsTracker.finishSession({
+                  endedDuringAd: Boolean(
+                    isFreeTierWithAds && isAdPlayingRef.current,
+                  ),
+                })
           : undefined;
         const dest = route.params?.streamType === 'cloud' ? 'Cloud' : 'Home';
         navigation.navigate({
