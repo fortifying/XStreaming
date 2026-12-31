@@ -1,12 +1,14 @@
-import React from 'react';
+import React, {useContext, useMemo} from 'react';
 import {
   StyleSheet,
   View,
   Text,
-  useWindowDimensions,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import {Icon, useTheme} from 'react-native-paper';
+import {SafeAreaInsetsContext} from 'react-native-safe-area-context';
+import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {useControllerType} from '../utils/useGamepadNavigation';
 
 export interface GamepadHintItem {
@@ -32,6 +34,7 @@ export interface GamepadFooterHintsProps {
   hints: GamepadHintItem[];
   forceDark?: boolean;
   bottomOffset?: number;
+  leftOffset?: number;
 }
 
 const PS_LABEL_MAP: Record<string, string> = {
@@ -48,26 +51,25 @@ const PS_LABEL_MAP: Record<string, string> = {
 const BUTTON_CONFIG: Record<
   string,
   {
-    bg: string;
-    text: string;
     icon?: string;
-    shape?: 'circle' | 'square';
-    solid?: boolean;
+    shape: 'circle' | 'square';
   }
 > = {
-  A: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
-  B: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
-  X: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
-  Y: {bg: '#F5F5F5', text: '#0E1117', shape: 'circle', solid: true},
-  DPAD: {bg: '#F5F5F5', text: '#0E1117', icon: 'arrow-all', shape: 'square', solid: true},
-  LB: {bg: '#F5F5F5', text: '#0E1117', shape: 'square', solid: true},
-  RB: {bg: '#F5F5F5', text: '#0E1117', shape: 'square', solid: true},
-  LT: {bg: '#F5F5F5', text: '#0E1117', shape: 'square', solid: true},
-  RT: {bg: '#F5F5F5', text: '#0E1117', shape: 'square', solid: true},
-  L1: {bg: '#F5F5F5', text: '#0E1117', shape: 'square', solid: true},
-  R1: {bg: '#F5F5F5', text: '#0E1117', shape: 'square', solid: true},
-  MENU: {bg: '#F5F5F5', text: '#0E1117', icon: 'menu', shape: 'circle', solid: true},
+  A: {shape: 'circle'},
+  B: {shape: 'circle'},
+  X: {shape: 'circle'},
+  Y: {shape: 'circle'},
+  DPAD: {icon: 'arrow-all', shape: 'square'},
+  LB: {shape: 'square'},
+  RB: {shape: 'square'},
+  LT: {shape: 'square'},
+  RT: {shape: 'square'},
+  L1: {shape: 'square'},
+  R1: {shape: 'square'},
+  MENU: {icon: 'menu', shape: 'circle'},
 };
+
+let gradientIdSeq = 0;
 
 const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
   visible = true,
@@ -75,188 +77,272 @@ const GamepadFooterHints: React.FC<GamepadFooterHintsProps> = ({
   hints,
   forceDark = false,
   bottomOffset,
+  leftOffset = 0,
 }) => {
   const theme = useTheme();
   const isLight = !forceDark && theme.dark === false;
   const controllerType = useControllerType();
+  const insets = useContext(SafeAreaInsetsContext) ?? {
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  };
+  const isTV = Platform.isTV;
   const {width, height} = useWindowDimensions();
   const isLandscape = width > height;
+  const gradientId = useMemo(() => `gfh_strip_${++gradientIdSeq}`, []);
 
   if (!visible || !hints || hints.length === 0) {
     return null;
   }
 
+  const badgeBg = isLight
+    ? 'rgba(17, 24, 39, 0.10)'
+    : 'rgba(255, 255, 255, 0.15)';
+  const badgeBorder = isLight
+    ? 'rgba(17, 24, 39, 0.18)'
+    : 'rgba(255, 255, 255, 0.24)';
+  const badgeTextColor = isLight ? '#111827' : 'rgba(245, 245, 245, 0.94)';
+  const labelColor = isLight
+    ? 'rgba(17, 24, 39, 0.88)'
+    : 'rgba(235, 238, 242, 0.88)';
+  const scrimRgb = isLight ? '#F4F6F9' : '#0A0C12';
+
+  const items = hints.map((hint, index) => {
+    const cfg = BUTTON_CONFIG[hint.button] || {shape: 'circle'};
+    const displayBtn =
+      controllerType === 'playstation'
+        ? PS_LABEL_MAP[hint.button] || hint.button
+        : hint.button;
+    const isWideBadge = !cfg.icon && displayBtn.length > 1;
+
+    return (
+      <View
+        key={`${hint.button}_${index}`}
+        style={[styles.hintRow, isTV && styles.hintRowTV]}>
+        <View
+          style={[
+            styles.badge,
+            isTV && styles.badgeTV,
+            isWideBadge && (isTV ? styles.badgeWideTV : styles.badgeWide),
+            cfg.shape === 'circle'
+              ? isTV
+                ? styles.badgeCircleTV
+                : styles.badgeCircle
+              : styles.badgeSquare,
+            {backgroundColor: badgeBg, borderColor: badgeBorder},
+          ]}>
+          {cfg.icon ? (
+            <Icon
+              source={cfg.icon}
+              size={isTV ? 11 : 10}
+              color={badgeTextColor}
+            />
+          ) : (
+            <Text
+              style={[
+                styles.badgeText,
+                isTV && styles.badgeTextTV,
+                {color: badgeTextColor},
+              ]}>
+              {displayBtn}
+            </Text>
+          )}
+        </View>
+        <Text
+          style={[
+            styles.hintLabel,
+            isTV && styles.hintLabelTV,
+            {color: labelColor},
+          ]}
+          numberOfLines={1}>
+          {hint.label}
+        </Text>
+      </View>
+    );
+  });
+
+  if (inline) {
+    return (
+      <View
+        pointerEvents="none"
+        style={[styles.inlineRow, isTV && styles.inlineRowTV]}>
+        {items}
+      </View>
+    );
+  }
+
+  const hasBottomOffset = typeof bottomOffset === 'number';
+  const resolvedBottom = hasBottomOffset
+    ? bottomOffset
+    : isTV
+    ? Math.max(insets.bottom, 12)
+    : isLandscape
+    ? 10
+    : Math.max(insets.bottom, 8);
+  const resolvedPaddingRight = isTV
+    ? Math.max(insets.right, 22)
+    : Math.max(insets.right, 14);
+  const availableMaxWidth = Math.max(180, width - leftOffset);
+
   return (
     <View
       pointerEvents="none"
-      style={inline ? undefined : [
-        styles.overlayWrapper,
-        Platform.isTV
-          ? styles.overlayTV
-          : isLandscape
-          ? styles.overlayLandscape
-          : styles.overlayPortrait,
-        typeof bottomOffset === 'number' ? {bottom: bottomOffset} : null,
+      style={[
+        styles.stripOverlay,
+        {
+          bottom: resolvedBottom,
+          maxWidth: availableMaxWidth,
+        },
       ]}>
       <View
         style={[
-          styles.verticalCard,
-          isLandscape && styles.horizontalCard,
-          isLight ? styles.verticalCardLight : styles.verticalCardDark,
+          styles.stripContent,
+          {
+            paddingTop: isTV ? 5 : 4,
+            paddingBottom: isTV ? 5 : 4,
+            paddingLeft: isTV ? 28 : isLandscape ? 24 : 18,
+            paddingRight: resolvedPaddingRight,
+          },
         ]}>
-        {hints.map((hint, index) => {
-          const cfg = BUTTON_CONFIG[hint.button] || {
-            bg: 'rgba(255, 255, 255, 0.2)',
-            text: '#FFFFFF',
-            shape: 'circle',
-          };
-          const isSolidBadge = cfg.solid === true || cfg.shape === 'circle';
-          const badgeBg = isLight
-            ? isSolidBadge
-              ? '#181B22'
-              : 'rgba(0, 0, 0, 0.10)'
-            : cfg.bg;
-          const badgeTextColor = isLight
-            ? isSolidBadge
-              ? '#FFFFFF'
-              : '#1F2937'
-            : cfg.text;
-          const displayBtn =
-            controllerType === 'playstation'
-              ? PS_LABEL_MAP[hint.button] || hint.button
-              : hint.button;
-          const isWideBadge = !cfg.icon && displayBtn.length > 1;
-
-          return (
-            <View key={`${hint.button}_${index}`} style={styles.hintRow}>
-              <View
-                style={[
-                  styles.badge,
-                  isWideBadge && styles.badgeWide,
-                  cfg.shape === 'circle' ? styles.badgeCircle : styles.badgeSquare,
-                  {backgroundColor: badgeBg},
-                ]}>
-                {cfg.icon ? (
-                  <Icon
-                    source={cfg.icon}
-                    size={13}
-                    color={badgeTextColor}
-                  />
-                ) : (
-                  <Text
-                    style={[
-                      styles.badgeText,
-                      {color: badgeTextColor},
-                    ]}>
-                    {displayBtn}
-                  </Text>
-                )}
-              </View>
-              <Text
-                style={[
-                  styles.hintLabel,
-                  isLight ? styles.hintLabelLight : styles.hintLabelDark,
-                ]}
-                numberOfLines={1}>
-                {hint.label}
-              </Text>
-            </View>
-          );
-        })}
+        <View
+          pointerEvents="none"
+          style={StyleSheet.absoluteFill}
+          renderToHardwareTextureAndroid={true}>
+          <Svg
+            width="100%"
+            height="100%"
+            preserveAspectRatio="none"
+            viewBox="0 0 100 100">
+            <Defs>
+              <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0%" stopColor={scrimRgb} stopOpacity="0" />
+                <Stop
+                  offset="14%"
+                  stopColor={scrimRgb}
+                  stopOpacity={isLight ? '0.78' : '0.72'}
+                />
+                <Stop
+                  offset="100%"
+                  stopColor={scrimRgb}
+                  stopOpacity={isLight ? '0.88' : '0.82'}
+                />
+              </LinearGradient>
+            </Defs>
+            <Rect
+              x="0"
+              y="0"
+              width="100"
+              height="100"
+              fill={`url(#${gradientId})`}
+            />
+          </Svg>
+        </View>
+        <View
+          style={[
+            styles.stripRow,
+            !isLandscape && !isTV && styles.stripRowPortrait,
+            isTV && styles.stripRowTV,
+          ]}>
+          {items}
+        </View>
       </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  overlayWrapper: {
+  stripOverlay: {
     position: 'absolute',
-    alignItems: 'flex-end',
-    justifyContent: 'flex-end',
+    right: 0,
     zIndex: 9999,
+    alignItems: 'flex-end',
   },
-  overlayPortrait: {
-    bottom: 20,
-    right: 14,
+  stripContent: {
+    position: 'relative',
   },
-  overlayLandscape: {
-    bottom: 8,
-    right: 14,
-  },
-  overlayTV: {
-    bottom: 24,
-    right: 28,
-  },
-  verticalCard: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    gap: 7,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 10,
-  },
-  horizontalCard: {
+  stripRow: {
     flexDirection: 'row',
+    flexWrap: 'nowrap',
     alignItems: 'center',
-    borderRadius: 18,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    gap: 12,
+    gap: 11,
   },
-  verticalCardDark: {
-    backgroundColor: 'rgba(17, 19, 32, 0.90)',
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+  stripRowPortrait: {
+    gap: 8,
   },
-  verticalCardLight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderColor: 'rgba(0, 0, 0, 0.08)',
-    shadowOpacity: 0.15,
+  stripRowTV: {
+    gap: 14,
+  },
+  inlineRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    columnGap: 11,
+    rowGap: 4,
+    paddingVertical: 4,
+  },
+  inlineRowTV: {
+    columnGap: 14,
   },
   hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    flexShrink: 1,
+    gap: 5,
+  },
+  hintRowTV: {
+    gap: 6,
   },
   badge: {
-    minWidth: 18,
-    height: 18,
+    minWidth: 15,
+    height: 15,
     paddingHorizontal: 3,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  badgeTV: {
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+  },
   badgeWide: {
+    minWidth: 21,
+    paddingHorizontal: 4,
+  },
+  badgeWideTV: {
     minWidth: 24,
     paddingHorizontal: 5,
   },
   badgeCircle: {
+    borderRadius: 8,
+  },
+  badgeCircleTV: {
     borderRadius: 9,
   },
   badgeSquare: {
-    borderRadius: 5,
+    borderRadius: 4,
   },
   badgeText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 9,
+    fontWeight: '700',
     includeFontPadding: false,
-    lineHeight: 18,
+    lineHeight: 13,
     textAlign: 'center',
   },
+  badgeTextTV: {
+    fontSize: 10,
+    lineHeight: 15,
+  },
   hintLabel: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    letterSpacing: 0.1,
+  },
+  hintLabelTV: {
     fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  hintLabelDark: {
-    color: '#F3F4F6',
-  },
-  hintLabelLight: {
-    color: '#1F2937',
   },
 });
 

@@ -5019,9 +5019,12 @@ function CloudScreen({ navigation, route }: any) {
       <GamepadFooterHints
         visible={isGamepadActive || Platform.isTV}
         hints={gamepadHints}
+        leftOffset={
+          layout.showSidebar ? layout.sidebarWidth + layout.safeLeft : 0
+        }
         bottomOffset={
           layout.showBottomNav
-            ? layout.bottomNavHeight + layout.safeBottom + 10
+            ? layout.bottomNavHeight + layout.safeBottom
             : undefined
         }
       />
