@@ -30,6 +30,7 @@ import {
   presetOptions,
 } from '../common/lsfgPresets';
 import LsfgSettings from './LsfgSettings';
+import PerfItemsSettings from './PerfItemsSettings';
 import {missingFile, type ModelFiles} from '../common/lsfgFiles';
 import {readLsfgHints} from '../common/lsfgHints';
 import {isWfgBackend} from '../common/frameGenBackend';
@@ -70,6 +71,9 @@ function SettingDetailScreen({navigation, route}) {
   const id = route.params?.id;
   if (id === 'smart_frame_generation_dll' || id === 'framegen_model') {
     return <LsfgSettings navigation={navigation} manageFiles={id === 'smart_frame_generation_dll'} />;
+  }
+  if (id === 'performance_items') {
+    return <PerfItemsSettings navigation={navigation} />;
   }
   return <SettingOptions navigation={navigation} route={route} />;
 }

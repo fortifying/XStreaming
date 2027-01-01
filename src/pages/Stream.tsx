@@ -59,7 +59,6 @@ import {
   saveActiveStreamStartTime,
   clearActiveStreamStartTime,
   commitCloudPlaytimeDelta,
-  formatRemainingPlaytimeShort,
   isFreeWithAdsTitle,
   resolveEffectiveAccountTier,
   getServerCloudPlaytimeSnapshot,
@@ -429,16 +428,7 @@ function StreamScreen({ navigation, route }: any) {
             Math.floor((now - sessionStartTimeRef.current) / 1000),
           );
           const limit = sessionLimitSecondsRef.current;
-          const playtimeStr = formatDuration(elapsed);
-          let playtimeFormatted = playtimeStr;
-          if (limit > 3600) {
-            const remaining = Math.max(0, limit - elapsed);
-            playtimeFormatted = `${playtimeStr} · ${formatRemainingPlaytimeShort(
-              remaining,
-            )}`;
-          } else if (limit > 0) {
-            playtimeFormatted = `${playtimeStr} / ${formatDuration(limit)}`;
-          }
+          const playtimeFormatted = formatDuration(elapsed);
 
           setPerformance(prev => {
             if (!prev) {
@@ -1636,18 +1626,7 @@ function StreamScreen({ navigation, route }: any) {
           0,
           Math.floor((Date.now() - sessionStartTimeRef.current) / 1000),
         );
-        const limit = sessionLimitSecondsRef.current;
-        const playtimeStr = formatDuration(elapsed);
-        if (limit > 3600) {
-          const remaining = Math.max(0, limit - elapsed);
-          perf.playtimeFormatted = `${playtimeStr} · ${formatRemainingPlaytimeShort(
-            remaining,
-          )}`;
-        } else if (limit > 0) {
-          perf.playtimeFormatted = `${playtimeStr} / ${formatDuration(limit)}`;
-        } else {
-          perf.playtimeFormatted = playtimeStr;
-        }
+        perf.playtimeFormatted = formatDuration(elapsed);
       }
       if (showPerformance) {
         setPerformance(perf);

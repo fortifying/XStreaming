@@ -14,15 +14,19 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({t: (s: string) => s}),
 }));
 let mockMultiplier = 2;
+let mockPerfItems: any = undefined;
 beforeEach(() => {
   mockMultiplier = 2;
+  mockPerfItems = undefined;
 });
 jest.mock('../src/store/settingStore', () => ({
+  SETTINGS_CHANGED_EVENT: 'SETTINGS_CHANGED',
   getSettings: () => ({
     framegen_multiplier: mockMultiplier,
     framegen_model: 0,
     framegen_quality: 1,
     performance_style: true,
+    performance_items: mockPerfItems,
   }),
 }));
 jest.mock('../src/common/settings/xcloud', () => ({
@@ -140,6 +144,55 @@ test('explains load and refresh limits and removes the hint on recovery', async 
     expect(text()).not.toContain('LsfgTryLower');
     act(() => panel.update(render()));
     expect(text()).not.toContain('LsfgRefresh');
+  } finally {
+    act(() => panel.unmount());
+  }
+});
+
+test('respects per-metric toggles in compact pill overlay', async () => {
+  mockPerfItems = {
+    resolution: false,
+    playtime: false,
+    rtt: true,
+    jit: false,
+    fps: true,
+    framegen: false,
+    fd: false,
+    pl: false,
+    bitrate: false,
+    dt: false,
+    battery: false,
+  };
+  let panel!: renderer.ReactTestRenderer;
+  await act(async () => {
+    panel = renderer.create(
+      <PerfPanel
+        performance={{
+          fps: 60,
+          rtt: '42ms',
+          jit: '1ms',
+          br: '12 Mbps',
+          decode: '4ms',
+          framegen: {
+            kernel: 'LSFG Vulkan',
+            multiplier: 2,
+            rawFps: 30,
+            generatedFps: 30,
+            totalFps: 60,
+          },
+        }}
+      />,
+    );
+  });
+  try {
+    const json = panel.toJSON() as any;
+    const text = JSON.stringify(json);
+    expect(text).toContain('FPS: 60.0');
+    expect(text).toContain('RTT: 42ms');
+    expect(text).not.toContain('LSFG Vulkan');
+    expect(text).not.toContain('JIT');
+    expect(text).not.toContain('Bitrate');
+    expect(text).not.toContain('DT');
   } finally {
     act(() => panel.unmount());
   }

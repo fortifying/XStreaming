@@ -81,7 +81,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         final String valueText;
         final int iconRes;
         final String category;
-        final boolean active;
+        boolean active;
 
         OptionItem(int originalIndex, String id, String label, String valueText, int iconRes, String category, boolean active) {
             this.originalIndex = originalIndex;
@@ -97,7 +97,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
     private static class NavRow {
         final View primary;
         final View secondary; // non-null for side-by-side shortcut row
-        final String primaryHint;
+        String primaryHint;
         final String secondaryHint;
         final boolean isSlider;
 
@@ -319,6 +319,9 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
 
             boolean showAudioGainControl = getBoolean(options, "showAudioGainControl", false);
             int audioGain = Math.max(0, Math.min(10, getInt(options, "audioGain", 1)));
+            boolean showPerfOpacityControl = getBoolean(options, "showPerfOpacityControl", false);
+            int perfOpacitySteps = Math.max(1, Math.min(10, getInt(options, "perfOpacity", 7)));
+            String perfOpacityTitle = getString(options, "perfOpacityTitle", "Opacity");
             final String backLabel = getString(options, "backLabel", "");
             final String focusId = getString(options, "focusId", "");
             final String backAction = TextUtils.isEmpty(backLabel) ? "cancel" : "back";
@@ -557,6 +560,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             panel.addView(scrollView, scrollParams);
 
             final List<NavRow> navRows = new ArrayList<>();
+            final Runnable[] updateFooterForFocus = new Runnable[1];
             View nexusViewRef = null;
 
             // -----------------------------------------------------------------
@@ -647,11 +651,112 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             }
 
             // -----------------------------------------------------------------
+            // 2a-2. Performance opacity row (Label + % + SeekBar, live)
+            // -----------------------------------------------------------------
+            final SeekBar finalPerfOpacitySlider;
+            final TextView finalPerfOpacityLabel;
+            if (showPerfOpacityControl) {
+                LinearLayout opacityRow = new LinearLayout(activity);
+                opacityRow.setOrientation(LinearLayout.VERTICAL);
+                opacityRow.setPadding(dp(activity, 8), rowPadV, dp(activity, 8), rowPadV);
+                opacityRow.setMinimumHeight(rowMinHeight);
+                opacityRow.setFocusable(true);
+                opacityRow.setFocusableInTouchMode(true);
+                opacityRow.setClickable(true);
+                opacityRow.setTag("perfOpacity");
+                opacityRow.setBackground(createRowBackground(activity, accentColor, false));
+
+                LinearLayout topLine = new LinearLayout(activity);
+                topLine.setOrientation(LinearLayout.HORIZONTAL);
+                topLine.setGravity(Gravity.CENTER_VERTICAL);
+
+                TextView opTitleView = new TextView(activity);
+                opTitleView.setText(perfOpacityTitle);
+                opTitleView.setTextColor(TEXT_PRIMARY);
+                opTitleView.setTextSize(rowLabelSp);
+                opTitleView.setTypeface(fontRegular);
+                opTitleView.setSingleLine(true);
+                opTitleView.setEllipsize(TextUtils.TruncateAt.END);
+                topLine.addView(opTitleView, new LinearLayout.LayoutParams(
+                        0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1f
+                ));
+
+                TextView opValLabel = new TextView(activity);
+                opValLabel.setText((perfOpacitySteps * 10) + "%");
+                opValLabel.setTextColor(TEXT_SECONDARY);
+                opValLabel.setTextSize(13);
+                opValLabel.setTypeface(fontMedium);
+                opValLabel.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                applyTabularNums(opValLabel);
+                LinearLayout.LayoutParams ovp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                ovp.leftMargin = dp(activity, 8);
+                topLine.addView(opValLabel, ovp);
+
+                opacityRow.addView(topLine, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                ));
+
+                SeekBar opSlider = new SeekBar(activity);
+                opSlider.setMax(9);
+                opSlider.setProgress(perfOpacitySteps - 1);
+                opSlider.setFocusable(false);
+                opSlider.setProgressTintList(ColorStateList.valueOf(calmAccent));
+                opSlider.setProgressBackgroundTintList(ColorStateList.valueOf(Color.argb(46, 255, 255, 255)));
+                opSlider.setThumbTintList(ColorStateList.valueOf(TEXT_PRIMARY));
+
+                opSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                    @Override
+                    public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                        int step = Math.max(1, Math.min(10, progress + 1));
+                        opValLabel.setText((step * 10) + "%");
+                        if (fromUser) {
+                            emitPerfOpacityChange(step / 10.0);
+                        }
+                    }
+
+                    @Override
+                    public void onStartTrackingTouch(SeekBar seekBar) {}
+
+                    @Override
+                    public void onStopTrackingTouch(SeekBar seekBar) {}
+                });
+
+                LinearLayout.LayoutParams oslParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(activity, 26)
+                );
+                oslParams.topMargin = dp(activity, 2);
+                opacityRow.addView(opSlider, oslParams);
+
+                LinearLayout.LayoutParams orParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                orParams.bottomMargin = dp(activity, isCompactHeight ? 2 : 4);
+                body.addView(opacityRow, orParams);
+                addSectionDivider(activity, body, isCompactHeight ? 3 : 6);
+
+                navRows.add(new NavRow(opacityRow, null, perfOpacityTitle, null, true));
+                finalPerfOpacitySlider = opSlider;
+                finalPerfOpacityLabel = opValLabel;
+            } else {
+                finalPerfOpacitySlider = null;
+                finalPerfOpacityLabel = null;
+            }
+
+            // -----------------------------------------------------------------
             // 2b. Core Controls: Nexus, Performance, Frame Gen, Virtual Gamepad
             // -----------------------------------------------------------------
             String[] coreOrder = new String[]{
                     "pressNexus",
                     "togglePerformance",
+                    "performanceOptions",
                     "toggleStreamInputFps",
                     "toggleVirtualGamepad",
                     "editVirtualGamepad",
@@ -672,6 +777,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                         || "toggleVirtualGamepad".equals(id)
                         || "toggleMicrophone".equals(id);
                 boolean hasSubmenu = "toggleStreamInputFps".equals(id)
+                        || "performanceOptions".equals(id)
                         || "framegenOptions".equals(id)
                         || "lsfgAdvanced".equals(id)
                         || "lsfgPreset".equals(id)
@@ -848,14 +954,39 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             }
 
             if (!sessionItems.isEmpty() || !dangerItems.isEmpty()) {
-                addSectionDivider(activity, body, isCompactHeight ? 5 : 9);
+                if (!renderedIds.isEmpty()) {
+                    addSectionDivider(activity, body, isCompactHeight ? 5 : 9);
+                }
                 for (OptionItem it : sessionItems) {
-                    View row = createSidebarRow(activity, it, accentColor, calmAccent, fontRegular, fontMedium, rowMinHeight, rowPadV, rowLabelSp, rowIconDp, false, false, false, () -> {
-                        resolveCurrentOption("select", it.originalIndex, it.id);
-                        if (dialogHolder[0] != null && dialogHolder[0].isShowing()) {
-                            dialogHolder[0].dismiss();
+                    boolean isSubToggle = it.id != null && it.id.startsWith("perfMetric_");
+                    boolean isSubMenu = "framegenOptions".equals(it.id)
+                            || "lsfgAdvanced".equals(it.id)
+                            || "lsfgPreset".equals(it.id)
+                            || "imageEnhancement".equals(it.id);
+                    final View[] rowHolder = new View[1];
+                    final NavRow[] navHolder = new NavRow[1];
+                    View row = createSidebarRow(activity, it, accentColor, calmAccent, fontRegular, fontMedium, rowMinHeight, rowPadV, rowLabelSp, rowIconDp, isSubToggle, isSubMenu, false, () -> {
+                        if (isSubToggle) {
+                            it.active = !it.active;
+                            if (rowHolder[0] != null) {
+                                View sw = rowHolder[0].findViewWithTag("toggle_switch");
+                                updateToggleSwitch(sw, it.active, calmAccent);
+                            }
+                            if (navHolder[0] != null) {
+                                navHolder[0].primaryHint = it.active ? hintDisable : hintEnable;
+                                if (updateFooterForFocus[0] != null) {
+                                    updateFooterForFocus[0].run();
+                                }
+                            }
+                            emitPerfMetricToggle(it.id, it.active);
+                        } else {
+                            resolveCurrentOption("select", it.originalIndex, it.id);
+                            if (dialogHolder[0] != null && dialogHolder[0].isShowing()) {
+                                dialogHolder[0].dismiss();
+                            }
                         }
                     });
+                    rowHolder[0] = row;
                     row.setTag(it.id);
                     LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -863,7 +994,12 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                     );
                     rp.bottomMargin = dp(activity, isCompactHeight ? 1 : 2);
                     body.addView(row, rp);
-                    navRows.add(new NavRow(row, null, hintSelect, null, false));
+                    String subHint = isSubToggle
+                            ? (it.active ? hintDisable : hintEnable)
+                            : hintSelect;
+                    NavRow navRow = new NavRow(row, null, subHint, null, false);
+                    navHolder[0] = navRow;
+                    navRows.add(navRow);
                 }
                 for (OptionItem it : dangerItems) {
                     View row = createSidebarRow(activity, it, accentColor, calmAccent, fontRegular, fontMedium, rowMinHeight, rowPadV, rowLabelSp, rowIconDp, false, false, true, () -> {
@@ -949,7 +1085,6 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             ));
 
             // Helper to update footer hint & auto-scroll when focus changes
-            final Runnable[] updateFooterForFocus = new Runnable[1];
             final View[] lastFocusedView = new View[1];
             updateFooterForFocus[0] = () -> {
                 View cur = lastFocusedView[0];
@@ -1212,6 +1347,18 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                 }
 
                 if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (currentRow.isSlider
+                            && finalPerfOpacitySlider != null
+                            && "perfOpacity".equals(currentRow.primary.getTag())) {
+                        int nextProgress = Math.max(0, finalPerfOpacitySlider.getProgress() - 1);
+                        finalPerfOpacitySlider.setProgress(nextProgress);
+                        int step = nextProgress + 1;
+                        if (finalPerfOpacityLabel != null) {
+                            finalPerfOpacityLabel.setText((step * 10) + "%");
+                        }
+                        emitPerfOpacityChange(step / 10.0);
+                        return true;
+                    }
                     if (currentRow.isSlider && finalAudioGainSlider != null) {
                         int nextGain = Math.max(0, finalAudioGainSlider.getProgress() - 1);
                         finalAudioGainSlider.setProgress(nextGain);
@@ -1229,6 +1376,18 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                 }
 
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    if (currentRow.isSlider
+                            && finalPerfOpacitySlider != null
+                            && "perfOpacity".equals(currentRow.primary.getTag())) {
+                        int nextProgress = Math.min(9, finalPerfOpacitySlider.getProgress() + 1);
+                        finalPerfOpacitySlider.setProgress(nextProgress);
+                        int step = nextProgress + 1;
+                        if (finalPerfOpacityLabel != null) {
+                            finalPerfOpacityLabel.setText((step * 10) + "%");
+                        }
+                        emitPerfOpacityChange(step / 10.0);
+                        return true;
+                    }
                     if (currentRow.isSlider && finalAudioGainSlider != null) {
                         int nextGain = Math.min(10, finalAudioGainSlider.getProgress() + 1);
                         finalAudioGainSlider.setProgress(nextGain);
@@ -1596,6 +1755,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
 
         if (isToggle) {
             View toggleView = createToggleSwitch(activity, item.active, calmAccent);
+            toggleView.setTag("toggle_switch");
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
                     dp(activity, 36),
                     dp(activity, 20)
@@ -1710,6 +1870,29 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         tp.rightMargin = inset;
         track.addView(thumb, tp);
         return track;
+    }
+
+    private void updateToggleSwitch(View toggleView, boolean checked, int activeTrackColor) {
+        if (!(toggleView instanceof FrameLayout)) {
+            return;
+        }
+        FrameLayout track = (FrameLayout) toggleView;
+        if (track.getBackground() instanceof GradientDrawable) {
+            ((GradientDrawable) track.getBackground())
+                    .setColor(checked ? activeTrackColor : Color.argb(46, 255, 255, 255));
+        }
+        if (track.getChildCount() > 0) {
+            View thumb = track.getChildAt(0);
+            if (thumb.getBackground() instanceof GradientDrawable) {
+                ((GradientDrawable) thumb.getBackground())
+                        .setColor(checked ? TEXT_PRIMARY : Color.parseColor("#CBD5E1"));
+            }
+            if (thumb.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) thumb.getLayoutParams();
+                tp.gravity = Gravity.CENTER_VERTICAL | (checked ? Gravity.END : Gravity.START);
+                thumb.setLayoutParams(tp);
+            }
+        }
     }
 
     private TextView createKeycap(Context context, String text, Typeface fontMedium) {
@@ -1921,9 +2104,14 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         if (id == null) {
             return R.drawable.ic_bs_sliders;
         }
+        if (id.startsWith("perfMetric_")) {
+            return 0;
+        }
         switch (id) {
             case "togglePerformance":
                 return R.drawable.ic_bs_activity;
+            case "performanceOptions":
+                return R.drawable.ic_bs_sliders;
             case "framegenOptions":
             case "toggleStreamInputFps":
                 return R.drawable.ic_bs_fg;
@@ -1979,6 +2167,24 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         getReactApplicationContext()
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
                 .emit("NativeInputDialogAudioGainChange", event);
+    }
+
+    private void emitPerfMetricToggle(String id, boolean active) {
+        WritableMap event = Arguments.createMap();
+        event.putString("id", id == null ? "" : id);
+        event.putBoolean("active", active);
+        getReactApplicationContext()
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
+                .emit("NativeInputDialogPerfMetricToggle", event);
+    }
+
+    private void emitPerfOpacityChange(double opacity) {
+        WritableMap event = Arguments.createMap();
+        double clamped = Math.max(0.1, Math.min(1.0, Math.round(opacity * 10.0) / 10.0));
+        event.putDouble("value", clamped);
+        getReactApplicationContext()
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
+                .emit("NativeInputDialogPerfOpacityChange", event);
     }
 
     private void dismissCurrent(String action, String text) {

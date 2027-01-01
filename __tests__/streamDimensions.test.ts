@@ -32,6 +32,15 @@ test('shows actual video and the FSR draw target without repeating the request',
   expect(formatStreamResolution(1440, '2560 X 1440', '3200×1800')).toBe(
     '2560×1440 → FSR 3200×1800',
   );
+  expect(formatStreamResolution(1081, '1920x1080', '1920×1080')).toBe(
+    '1920×1080 (HQ + FSR)',
+  );
+  expect(formatStreamResolution(1081, '1920x1080', '2560×1440')).toBe(
+    '1920×1080 (HQ) → FSR 2560×1440',
+  );
+  expect(formatStreamResolution(1080, '1920x1080', '1920×1080')).toBe(
+    '1920×1080 (FSR)',
+  );
   expect(formatStreamResolution(1440, '2560x1440')).toBe('2560×1440');
   expect(formatStreamResolution(1440, '1920x1080')).toBe('1920×1080 (1440p↓)');
   expect(formatStreamResolution(1081, '1920x1080')).toBe('1920×1080 (HQ)');

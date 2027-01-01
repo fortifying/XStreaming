@@ -57,6 +57,12 @@ import {
   frameGenQualityKeys,
 } from '../common/frameGenQuality';
 import PerfPanel from '../components/PerfPanel';
+import {
+  normalizePerformanceItems,
+  PERFORMANCE_METRIC_KEYS,
+  PERFORMANCE_METRIC_LABEL_KEYS,
+  type PerformanceMetricKey,
+} from '../common/performancePanel';
 import {sampleFrameGeneration, FrameSample} from '../common/frameGenStats';
 import RecordingIndicator from '../components/RecordingIndicator';
 import gameRecorder from '../utils/gameRecorder';
@@ -95,7 +101,6 @@ import {
   saveActiveStreamStartTime,
   clearActiveStreamStartTime,
   commitCloudPlaytimeDelta,
-  formatRemainingPlaytimeShort,
   isFreeWithAdsTitle,
   resolveEffectiveAccountTier,
   getServerCloudPlaytimeSnapshot,
@@ -729,6 +734,8 @@ export function NativeStreamScreenBase({
   const appStateSubscription = React.useRef<any>(undefined);
   const pipEventListener = React.useRef<any>(undefined);
   const audioGainEventListener = React.useRef<any>(undefined);
+  const perfMetricEventListener = React.useRef<any>(undefined);
+  const perfOpacityEventListener = React.useRef<any>(undefined);
   const isRequestExit = React.useRef(false);
   const isConnected = React.useRef(false);
   const optionsDialogOpenRef = React.useRef(false);
@@ -1720,6 +1727,52 @@ export function NativeStreamScreenBase({
       'NativeInputDialogAudioGainChange',
       event => {
         handleAudioGainChange(Number(event?.value ?? 1));
+      },
+    );
+    perfMetricEventListener.current = eventEmitter.addListener(
+      'NativeInputDialogPerfMetricToggle',
+      event => {
+        const id = typeof event?.id === 'string' ? event.id : '';
+        if (!id.startsWith('perfMetric_')) {
+          return;
+        }
+        const metricKey = id.slice(
+          'perfMetric_'.length,
+        ) as PerformanceMetricKey;
+        if (!PERFORMANCE_METRIC_KEYS.includes(metricKey)) {
+          return;
+        }
+        const latest = getSettings();
+        const currentMap = normalizePerformanceItems(latest.performance_items);
+        const nextActive =
+          typeof event?.active === 'boolean'
+            ? event.active
+            : !currentMap[metricKey];
+        saveSettings({
+          ...latest,
+          performance_items: {
+            ...currentMap,
+            [metricKey]: nextActive,
+          },
+        });
+      },
+    );
+    perfOpacityEventListener.current = eventEmitter.addListener(
+      'NativeInputDialogPerfOpacityChange',
+      event => {
+        const raw = Number(event?.value);
+        if (!Number.isFinite(raw)) {
+          return;
+        }
+        const clamped = Math.max(
+          0.1,
+          Math.min(1.0, Math.round(raw * 10) / 10),
+        );
+        const latest = getSettings();
+        saveSettings({
+          ...latest,
+          performance_opacity: clamped,
+        });
       },
     );
 
@@ -2941,6 +2994,10 @@ export function NativeStreamScreenBase({
       appStateSubscription.current && appStateSubscription.current.remove();
       pipEventListener.current && pipEventListener.current.remove();
       audioGainEventListener.current && audioGainEventListener.current.remove();
+      perfMetricEventListener.current &&
+        perfMetricEventListener.current.remove();
+      perfOpacityEventListener.current &&
+        perfOpacityEventListener.current.remove();
       PipManager?.setAutoPipEnabled?.(false);
       if (timer.current) {
         clearInterval(timer.current);
@@ -3435,16 +3492,7 @@ export function NativeStreamScreenBase({
         );
         const playtimeStr = formatDuration(elapsed);
         const limit = sessionLimitSecondsRef.current;
-        if (limit > 3600) {
-          const remaining = Math.max(0, limit - elapsed);
-          playtimeFormatted = `${playtimeStr} · ${formatRemainingPlaytimeShort(
-            remaining,
-          )}`;
-        } else if (limit > 0) {
-          playtimeFormatted = `${playtimeStr} / ${formatDuration(limit)}`;
-        } else {
-          playtimeFormatted = playtimeStr;
-        }
+        playtimeFormatted = playtimeStr;
 
         if (limit > 0 && elapsed >= 30) {
           const remaining = limit - elapsed;
@@ -4014,11 +4062,21 @@ export function NativeStreamScreenBase({
       const items: Array<{
         id: string;
         title: string;
+        value?: string;
         active?: boolean;
         category?: string;
       }> = [];
       const frameItems: typeof items = [];
       const advancedItems: typeof items = [];
+      const formatPerfCount = () => {
+        const currentMap = normalizePerformanceItems(
+          getSettings().performance_items,
+        );
+        const activeCount = PERFORMANCE_METRIC_KEYS.filter(
+          key => currentMap[key],
+        ).length;
+        return `${activeCount}/${PERFORMANCE_METRIC_KEYS.length}`;
+      };
       let profile = frameGenProfile(frameGenBackend, settings.framegen_model);
       if (connectState === CONNECTED) {
         ensureSessionStartTime();
@@ -4093,6 +4151,15 @@ export function NativeStreamScreenBase({
           title: t('Toggle Performance'),
           active: showPerformance,
         });
+        if (showPerformance) {
+          items.push({
+            id: 'performanceOptions',
+            title: t('PerformanceOptions', {
+              defaultValue: 'Performance options',
+            }),
+            value: formatPerfCount(),
+          });
+        }
         const activeEnhancementMode = normalizeImageEnhancementMode(
           settings.image_enhancement_mode,
           settings.fsr,
@@ -4311,35 +4378,70 @@ export function NativeStreamScreenBase({
           .replace('888', '%d')
           .replace('999', '%d'),
       };
-      // Keep controller input captured across the options and LSFG pages.
+      const buildPerfSubpageItems = () => {
+        const latest = getSettings();
+        const perfItemsMap = normalizePerformanceItems(latest.performance_items);
+        return PERFORMANCE_METRIC_KEYS.map(key => ({
+          id: `perfMetric_${key}`,
+          title: t(PERFORMANCE_METRIC_LABEL_KEYS[key]),
+          active: perfItemsMap[key],
+        }));
+      };
+      // Keep controller input captured across the options, LSFG, and performance pages.
       let focusId = initialFocus;
       let inAdvanced = advancedItems.some(item => item.id === focusId);
       // A focus target from the main menu must reopen the main menu. Only
       // LSFG child items are allowed to restore the frame-generation pages.
       let inFramePage =
         inAdvanced || frameItems.some(item => item.id === focusId);
+      let inPerfPage =
+        focusId === 'perfOpacity' ||
+        (typeof focusId === 'string' && focusId.startsWith('perfMetric_'));
       let result;
       for (;;) {
-        result = await showNativeOptionsDialog(
-          inFramePage
-            ? [...(inAdvanced ? advancedItems : frameItems), disconnect]
-            : items,
-          {
-            ...dialogOptions,
-            showAudioGainControl: !inFramePage && connectState === CONNECTED,
-            backLabel: inFramePage ? t('Back') : '',
-            focusId,
-          },
+        const pageItems = inPerfPage
+          ? buildPerfSubpageItems()
+          : inFramePage
+          ? [...(inAdvanced ? advancedItems : frameItems), disconnect]
+          : items;
+        const latestPerfOpacity = Math.max(
+          1,
+          Math.min(10, Math.round((getSettings().performance_opacity || 0.7) * 10)),
         );
+        result = await showNativeOptionsDialog(pageItems, {
+          ...dialogOptions,
+          showAudioGainControl:
+            !inFramePage && !inPerfPage && connectState === CONNECTED,
+          showPerfOpacityControl: inPerfPage,
+          perfOpacity: latestPerfOpacity,
+          perfOpacityTitle: t('Performance_opacity_title', {
+            defaultValue: 'Opacity',
+          }),
+          backLabel: inFramePage || inPerfPage ? t('Back') : '',
+          focusId,
+        });
         if (result?.action === 'select' && result.id === 'framegenOptions') {
           inFramePage = true;
           focusId = 'lsfgPreset';
+        } else if (
+          result?.action === 'select' &&
+          result.id === 'performanceOptions'
+        ) {
+          inPerfPage = true;
+          focusId = 'perfOpacity';
         } else if (
           result?.action === 'select' &&
           result.id === 'lsfgAdvanced'
         ) {
           inAdvanced = true;
           focusId = 'toggleLsfgModel';
+        } else if (inPerfPage && result?.action === 'back') {
+          const optEntry = items.find(i => i.id === 'performanceOptions');
+          if (optEntry) {
+            optEntry.value = formatPerfCount();
+          }
+          inPerfPage = false;
+          focusId = 'performanceOptions';
         } else if (inAdvanced && result?.action === 'back') {
           inAdvanced = false;
           focusId = 'lsfgAdvanced';

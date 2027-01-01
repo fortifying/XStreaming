@@ -28,10 +28,24 @@ export function formatStreamResolution(
   webFsr = false,
 ) {
   if (!received) return '';
-  const size = received.replace(/\s*[xX×]\s*/, '×');
-  const hq = requested === 1081 ? ' (HQ)' : '';
-  const fallback =
-    requested === 1440 && size !== '2560×1440' ? ' (1440p↓)' : '';
-  const fsr = fsrOutput ? ` → FSR ${fsrOutput}` : webFsr ? ' (FSR)' : '';
-  return `${size}${hq}${fallback}${fsr}`;
+  const size = received.replace(/\s*[xX×]\s*/, '×').trim();
+  const normalizedFsr = fsrOutput
+    ? fsrOutput.replace(/\s*[xX×]\s*/, '×').trim()
+    : '';
+  const hasUpscaledFsr = !!normalizedFsr && normalizedFsr !== size;
+  const hasSameResFsr = (!!normalizedFsr && normalizedFsr === size) || webFsr;
+
+  const tags: string[] = [];
+  if (requested === 1081) {
+    tags.push('HQ');
+  }
+  if (requested === 1440 && size !== '2560×1440') {
+    tags.push('1440p↓');
+  }
+  if (hasSameResFsr) {
+    tags.push('FSR');
+  }
+  const tagText = tags.length > 0 ? ` (${tags.join(' + ')})` : '';
+  const upscaleText = hasUpscaledFsr ? ` → FSR ${normalizedFsr}` : '';
+  return `${size}${tagText}${upscaleText}`;
 }

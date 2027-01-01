@@ -142,14 +142,11 @@ const display = [
     ],
   },
   {
-    name: 'performance_style',
-    type: 'radio',
-    title: t('Performance show style'),
-    description: t('Setting performance show style'),
-    data: [
-      {value: true, text: t('Horizon')},
-      {value: false, text: t('Vertical')},
-    ],
+    name: 'performance_items',
+    type: 'custom',
+    title: t('PerfItemsTitle'),
+    description: t('PerfItemsDesc'),
+    data: [],
   },
   {
     name: 'performance_opacity',

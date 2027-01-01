@@ -19,6 +19,11 @@ import {
   normalizeImageEnhancementMode,
   type ImageEnhancementMode,
 } from '../common/imageEnhancement';
+import {
+  DEFAULT_PERFORMANCE_ITEMS,
+  normalizePerformanceItems,
+  type PerformanceItems,
+} from '../common/performancePanel';
 const log = debugFactory('settingStore');
 
 export const SETTINGS_CHANGED_EVENT = 'SETTINGS_CHANGED';
@@ -58,6 +63,7 @@ export type Settings = {
   codec: string;
   show_performance: boolean;
   performance_style: boolean;
+  performance_items: PerformanceItems;
   performance_opacity: number;
   vibration: boolean;
   vibration_mode: string;
@@ -151,6 +157,7 @@ const defaultSettings: Settings = {
   codec: '',
   show_performance: false,
   performance_style: true,
+  performance_items: {...DEFAULT_PERFORMANCE_ITEMS},
   performance_opacity: 0.7,
   vibration: true,
   vibration_mode: 'Native',
@@ -245,6 +252,9 @@ export const saveSettings = (settings: Settings) => {
     settings.fsr,
   );
   totalSettings.fsr = totalSettings.image_enhancement_mode !== 'off';
+  totalSettings.performance_items = normalizePerformanceItems(
+    totalSettings.performance_items,
+  );
   const stereoAudioValue = (totalSettings as any).enable_stereo_audio;
   totalSettings.enable_stereo_audio =
     stereoAudioValue === true || stereoAudioValue === 'true';
@@ -302,6 +312,9 @@ export const getSettings = (): Settings => {
       _settings.fsr,
     );
     merged.fsr = merged.image_enhancement_mode !== 'off';
+    merged.performance_items = normalizePerformanceItems(
+      _settings.performance_items,
+    );
     merged.locale_follow_system = hasLocaleFollowSystem
       ? !!_settings.locale_follow_system
       : false;
