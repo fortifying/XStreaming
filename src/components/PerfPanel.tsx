@@ -120,11 +120,9 @@ const PerfPanel: React.FC<Props> = ({
     Number.isFinite(fps) && fps >= 0 ? fps.toFixed(1) : '-1';
   const fpsText =
     hasFrameGenFps && Number.isFinite(totalFramegenFps) && totalFramegenFps >= 0
-      ? perfItems.framegen
-        ? `${t('FPS')}: ${formatFps(totalFramegenFps)} (${formatFps(
-            rawFramegenFps,
-          )}+${formatFps(generatedFramegenFps)})`
-        : `${t('FPS')}: ${formatFps(totalFramegenFps)}`
+      ? `${t('FPS')}: ${formatFps(totalFramegenFps)} (${formatFps(
+          rawFramegenFps,
+        )}+${formatFps(generatedFramegenFps)})`
       : isWfgFramegen
       ? `${t('FPS')}: …`
       : `${t('FPS')}: ${performance.fps || '-1'}`;

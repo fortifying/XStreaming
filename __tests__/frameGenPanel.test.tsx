@@ -187,7 +187,7 @@ test('respects per-metric toggles in compact pill overlay', async () => {
   try {
     const json = panel.toJSON() as any;
     const text = JSON.stringify(json);
-    expect(text).toContain('FPS: 60.0');
+    expect(text).toContain('FPS: 60.0 (30.0+30.0)');
     expect(text).toContain('RTT: 42ms');
     expect(text).not.toContain('LSFG Vulkan');
     expect(text).not.toContain('JIT');
