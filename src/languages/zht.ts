@@ -65,8 +65,9 @@ export default {
     'Press Nexus': '按下西瓜鍵',
     'Long press Nexus': '長按西瓜鍵',
     Disconnect: '斷開連接',
-    'Start Recording': '開始錄製',
-    'Stop Recording': '停止錄製',
+    'Take Screenshot': '截圖',
+    'Start Recording': '錄製',
+    'Stop Recording': '停止',
     'Recording started': '已開始錄製',
     'Recording saved to Movies/XStreaming':
       '錄製檔案已儲存至 Movies/XStreaming',

@@ -4166,9 +4166,8 @@ export function NativeStreamScreenBase({
         );
         items.push({
           id: 'imageEnhancement',
-          title: `${t('ImageEnhancementTitle')}: ${t(
-            imageEnhancementLabelKey(activeEnhancementMode),
-          )}`,
+          title: 'FSR',
+          value: t(imageEnhancementLabelKey(activeEnhancementMode)),
           active: activeEnhancementMode !== 'off',
         });
         // Input cadence and frame multiplier are independent settings.
@@ -4215,7 +4214,8 @@ export function NativeStreamScreenBase({
               : `LSFG ${model} · ${multiplier}`;
           items.push({
             id: 'framegenOptions',
-            title: `${t('SmartFrameGenerationTitle')} · ${summary}`,
+            title: t('SmartFrameGenerationTitle'),
+            value: summary,
             category: 'controller',
           });
           frameItems.push({
@@ -4309,6 +4309,7 @@ export function NativeStreamScreenBase({
           items.push({
             id: 'editVirtualGamepad',
             title: t('Edit Virtual Gamepad'),
+            value: t('Edit', {defaultValue: 'Edit'}),
           });
         }
         if (settings.enable_microphone) {

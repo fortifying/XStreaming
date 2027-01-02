@@ -66,8 +66,9 @@ export default {
     'Press Nexus': 'Nexusを押す',
     'Long press Nexus': 'Nexusを長押し',
     Disconnect: '切断',
-    'Start Recording': '録画を開始',
-    'Stop Recording': '録画を停止',
+    'Take Screenshot': 'スクショ',
+    'Start Recording': '録画',
+    'Stop Recording': '停止',
     'Recording started': '録画を開始しました',
     'Recording saved to Movies/XStreaming':
       '録画を Movies/XStreaming に保存しました',

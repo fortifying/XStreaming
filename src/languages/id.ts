@@ -82,14 +82,14 @@ export default {
     'Frame interpolation': 'Interpolasi frame',
     'Toggle Performance': 'Tampilkan performa',
     'Toggle Virtual Gamepad': 'Kontroler virtual',
-    'Take Screenshot': 'Ambil Tangkapan Layar',
+    'Take Screenshot': 'Screenshot',
     'Screenshot saved to Pictures/XStreaming':
       'Tangkapan layar tersimpan di Pictures/XStreaming',
     'Press Nexus': 'Tekan tombol Nexus',
     'Long press Nexus': 'Tahan tombol Nexus',
     Disconnect: 'Putuskan koneksi',
-    'Start Recording': 'Mulai merekam',
-    'Stop Recording': 'Hentikan rekaman',
+    'Start Recording': 'Rekam',
+    'Stop Recording': 'Stop',
     'Recording started': 'Perekaman dimulai',
     'Recording saved to Movies/XStreaming':
       'Rekaman disimpan di Movies/XStreaming',

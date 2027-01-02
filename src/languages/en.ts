@@ -79,14 +79,14 @@ export default {
     'Frame interpolation': 'Frame interpolation',
     'Toggle Performance': 'Show performance',
     'Toggle Virtual Gamepad': 'Virtual gamepad',
-    'Take Screenshot': 'Take Screenshot',
+    'Take Screenshot': 'Screenshot',
     'Screenshot saved to Pictures/XStreaming':
       'Screenshot saved to Pictures/XStreaming',
     'Press Nexus': 'Press Nexus',
     'Long press Nexus': 'Long press Nexus',
     Disconnect: 'Disconnect',
-    'Start Recording': 'Start Recording',
-    'Stop Recording': 'Stop Recording',
+    'Start Recording': 'Record',
+    'Stop Recording': 'Stop',
     'Recording started': 'Recording started',
     'Recording saved to Movies/XStreaming':
       'Recording saved to Movies/XStreaming',

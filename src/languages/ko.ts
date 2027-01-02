@@ -65,8 +65,9 @@ export default {
     'Press Nexus': 'Nexus 누르기',
     'Long press Nexus': 'Nexus 길게 누르기',
     Disconnect: '연결 끊기',
-    'Start Recording': '녹화 시작',
-    'Stop Recording': '녹화 중지',
+    'Take Screenshot': '스크린샷',
+    'Start Recording': '녹화',
+    'Stop Recording': '중지',
     'Recording started': '녹화를 시작했습니다',
     'Recording saved to Movies/XStreaming':
       '녹화 파일을 Movies/XStreaming에 저장했습니다',

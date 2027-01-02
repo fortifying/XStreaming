@@ -71,8 +71,9 @@ export default {
     'Press Nexus': 'Pressionar Nexus',
     'Long press Nexus': 'Manter Nexus pressionado',
     Disconnect: 'Desconectar',
-    'Start Recording': 'Iniciar gravação',
-    'Stop Recording': 'Parar gravação',
+    'Take Screenshot': 'Captura',
+    'Start Recording': 'Gravar',
+    'Stop Recording': 'Parar',
     'Recording started': 'Gravação iniciada',
     'Recording saved to Movies/XStreaming':
       'Gravação salva em Movies/XStreaming',

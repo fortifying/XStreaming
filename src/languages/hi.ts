@@ -73,8 +73,9 @@ export default {
     'Press Nexus': 'Nexus दबाएं',
     'Long press Nexus': 'Nexus को देर तक दबाएं',
     Disconnect: 'डिस्कनेक्ट करें',
-    'Start Recording': 'रिकॉर्डिंग शुरू करें',
-    'Stop Recording': 'रिकॉर्डिंग रोकें',
+    'Take Screenshot': 'स्क्रीनशॉट',
+    'Start Recording': 'रिकॉर्ड',
+    'Stop Recording': 'रोकें',
     'Recording started': 'रिकॉर्डिंग शुरू हुई',
     'Recording saved to Movies/XStreaming':
       'रिकॉर्डिंग Movies/XStreaming में सहेजी गई',

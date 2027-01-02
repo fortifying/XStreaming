@@ -424,89 +424,59 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             TextView titleText = new TextView(activity);
             titleText.setText(appTitle);
             titleText.setTextColor(TEXT_PRIMARY);
-            titleText.setTextSize(15);
+            titleText.setTextSize(14);
             titleText.setTypeface(fontMedium);
             titleText.setSingleLine(true);
             titleText.setEllipsize(TextUtils.TruncateAt.END);
             headerTop.addView(titleText, new LinearLayout.LayoutParams(
-                    0,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    1f
-            ));
-
-            panel.addView(headerTop, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
             ));
 
             final Runnable[] pageTimerHolder = new Runnable[1];
-            // Session duration & remaining row
             final TextView durationText = new TextView(activity);
-            final TextView remainingText = new TextView(activity);
-            if (isAdPlaying || finalStartTime > 0 || headerPlaytime != null) {
-                LinearLayout metaRow = new LinearLayout(activity);
-                metaRow.setOrientation(LinearLayout.HORIZONTAL);
-                metaRow.setGravity(Gravity.CENTER_VERTICAL);
-                metaRow.setPadding(dp(activity, 8), 0, dp(activity, 8), 0);
-
-                ImageView clockIcon = new ImageView(activity);
-                clockIcon.setImageResource(R.drawable.ic_bs_clock);
-                clockIcon.setColorFilter(TEXT_MUTED);
-                LinearLayout.LayoutParams ciParams = new LinearLayout.LayoutParams(
-                        dp(activity, 13),
-                        dp(activity, 13)
-                );
-                ciParams.rightMargin = dp(activity, 6);
-                metaRow.addView(clockIcon, ciParams);
-
+            if (TextUtils.isEmpty(backLabel) && (isAdPlaying || finalStartTime > 0 || headerPlaytime != null)) {
                 durationText.setTextColor(TEXT_SECONDARY);
-                durationText.setTextSize(12);
+                durationText.setTextSize(11);
                 durationText.setTypeface(fontRegular);
                 durationText.setSingleLine(true);
+                durationText.setEllipsize(TextUtils.TruncateAt.END);
+                durationText.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
                 applyTabularNums(durationText);
-                metaRow.addView(durationText, new LinearLayout.LayoutParams(
+
+                LinearLayout.LayoutParams dtParams = new LinearLayout.LayoutParams(
                         0,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         1f
-                ));
+                );
+                dtParams.leftMargin = dp(activity, 8);
+                headerTop.addView(durationText, dtParams);
 
-                remainingText.setTextColor(TEXT_SECONDARY);
-                remainingText.setTextSize(12);
-                remainingText.setTypeface(fontRegular);
-                remainingText.setSingleLine(true);
-                applyTabularNums(remainingText);
-                metaRow.addView(remainingText, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                ));
-
-                final Runnable pageTimerRunnable;
                 if (isAdPlaying) {
-                    pageTimerRunnable = null;
                     durationText.setText(adInProgressLabel);
                     durationText.setTextColor(WARN_COLOR);
-                    remainingText.setVisibility(View.GONE);
                 } else if (finalStartTime > 0) {
-                    pageTimerRunnable = new Runnable() {
+                    final Runnable pageTimerRunnable = new Runnable() {
                         @Override
                         public void run() {
                             if (dialogHolder[0] != null && !dialogHolder[0].isShowing()) {
                                 return;
                             }
                             long elapsed = Math.max(0, (System.currentTimeMillis() - finalStartTime) / 1000);
-                            durationText.setText(sessionPrefix + " " + formatDuration(elapsed));
+                            String elapsedStr = formatDuration(elapsed);
                             if (sessionLimitSeconds > 0) {
                                 long remaining = Math.max(0, sessionLimitSeconds - elapsed);
                                 int remainingMinutes = (int) Math.max(0, Math.ceil(remaining / 60.0));
                                 String leftStr = formatRemainingString(remainingMinutes, minLeftLabel, hoursMinLeftLabel);
                                 if (!TextUtils.isEmpty(leftStr)) {
-                                    leftStr = leftStr.substring(0, 1).toUpperCase(Locale.getDefault()) + leftStr.substring(1);
+                                    durationText.setText(elapsedStr + " · " + leftStr);
+                                } else {
+                                    durationText.setText(elapsedStr);
                                 }
-                                remainingText.setText(leftStr);
-                                remainingText.setVisibility(View.VISIBLE);
-                                remainingText.setTextColor(remainingMinutes <= 5 ? WARN_COLOR : TEXT_SECONDARY);
+                                durationText.setTextColor(remainingMinutes <= 5 ? WARN_COLOR : TEXT_SECONDARY);
                             } else {
-                                remainingText.setVisibility(View.GONE);
+                                durationText.setText(sessionPrefix + " " + elapsedStr);
+                                durationText.setTextColor(TEXT_SECONDARY);
                             }
                             durationText.removeCallbacks(this);
                             durationText.postDelayed(this, 1000);
@@ -514,21 +484,16 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                     };
                     pageTimerHolder[0] = pageTimerRunnable;
                 } else if (headerPlaytime != null) {
-                    pageTimerRunnable = null;
                     durationText.setText(headerPlaytime);
-                    remainingText.setVisibility(View.GONE);
-                } else {
-                    pageTimerRunnable = null;
                 }
-
-                LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-                metaParams.topMargin = dp(activity, 2);
-                metaParams.bottomMargin = dp(activity, isCompactHeight ? 4 : 8);
-                panel.addView(metaRow, metaParams);
             }
+
+            LinearLayout.LayoutParams htParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            htParams.bottomMargin = dp(activity, isCompactHeight ? 4 : 8);
+            panel.addView(headerTop, htParams);
 
             // =================================================================
             // 2. SCROLLABLE BODY (keeps header & footer pinned on short screens)
@@ -751,15 +716,16 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             }
 
             // -----------------------------------------------------------------
-            // 2b. Core Controls: Nexus, Performance, Frame Gen, Virtual Gamepad
+            // 2b. Core Controls: Nexus, Performance (+inline chip), FSR,
+            //     Frame Gen, Virtual Gamepad (+inline chip), Mic, Text
             // -----------------------------------------------------------------
             String[] coreOrder = new String[]{
                     "pressNexus",
                     "togglePerformance",
-                    "performanceOptions",
+                    "imageEnhancement",
+                    "framegenOptions",
                     "toggleStreamInputFps",
                     "toggleVirtualGamepad",
-                    "editVirtualGamepad",
                     "toggleMicrophone",
                     "longPressNexus",
                     "sendText"
@@ -777,11 +743,17 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                         || "toggleVirtualGamepad".equals(id)
                         || "toggleMicrophone".equals(id);
                 boolean hasSubmenu = "toggleStreamInputFps".equals(id)
-                        || "performanceOptions".equals(id)
                         || "framegenOptions".equals(id)
                         || "lsfgAdvanced".equals(id)
                         || "lsfgPreset".equals(id)
                         || "imageEnhancement".equals(id);
+
+                OptionItem inlineChild = null;
+                if ("togglePerformance".equals(id)) {
+                    inlineChild = byId.get("performanceOptions");
+                } else if ("toggleVirtualGamepad".equals(id)) {
+                    inlineChild = byId.get("editVirtualGamepad");
+                }
 
                 View row = createSidebarRow(
                         activity,
@@ -806,13 +778,6 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                 );
                 row.setTag(item.id);
 
-                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-                rp.bottomMargin = dp(activity, isCompactHeight ? 1 : 2);
-                body.addView(row, rp);
-
                 String hintLabel = hintSelect;
                 if ("pressNexus".equals(id) || "longPressNexus".equals(id)) {
                     hintLabel = hintSend;
@@ -822,7 +787,58 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                     hintLabel = item.active ? hintDisable : hintEnable;
                 }
 
-                navRows.add(new NavRow(row, null, hintLabel, null, false));
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                rp.bottomMargin = dp(activity, isCompactHeight ? 1 : 2);
+
+                if (inlineChild != null) {
+                    final OptionItem childItem = inlineChild;
+                    renderedIds.add(childItem);
+
+                    LinearLayout splitContainer = new LinearLayout(activity);
+                    splitContainer.setOrientation(LinearLayout.HORIZONTAL);
+                    splitContainer.setGravity(Gravity.CENTER_VERTICAL);
+
+                    splitContainer.addView(row, new LinearLayout.LayoutParams(
+                            0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1f
+                    ));
+
+                    String chipText = !TextUtils.isEmpty(childItem.valueText)
+                            ? childItem.valueText
+                            : childItem.label;
+                    boolean showChevron = "performanceOptions".equals(childItem.id);
+                    View chipBtn = createInlineChipButton(
+                            activity,
+                            showChevron ? (chipText + " ›") : chipText,
+                            accentColor,
+                            fontMedium,
+                            rowMinHeight,
+                            () -> {
+                                resolveCurrentOption("select", childItem.originalIndex, childItem.id);
+                                if (dialogHolder[0] != null && dialogHolder[0].isShowing()) {
+                                    dialogHolder[0].dismiss();
+                                }
+                            }
+                    );
+                    chipBtn.setTag(childItem.id);
+                    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                    );
+                    cp.leftMargin = dp(activity, 4);
+                    splitContainer.addView(chipBtn, cp);
+
+                    body.addView(splitContainer, rp);
+                    navRows.add(new NavRow(row, chipBtn, hintLabel, hintSelect, false));
+                } else {
+                    body.addView(row, rp);
+                    navRows.add(new NavRow(row, null, hintLabel, null, false));
+                }
+
                 if ("pressNexus".equals(id)) {
                     nexusViewRef = row;
                 }
@@ -841,6 +857,10 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
                     LinearLayout shortcutRow = new LinearLayout(activity);
                     shortcutRow.setOrientation(LinearLayout.HORIZONTAL);
                     shortcutRow.setGravity(Gravity.CENTER_VERTICAL);
+                    GradientDrawable shortcutBg = new GradientDrawable();
+                    shortcutBg.setCornerRadius(dp(activity, 8));
+                    shortcutBg.setColor(Color.argb(10, 255, 255, 255));
+                    shortcutRow.setBackground(shortcutBg);
 
                     View recBtn = createShortcutButton(
                             activity,
@@ -1727,9 +1747,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         if (item.iconRes != 0) {
             ImageView iconView = new ImageView(activity);
             iconView.setImageResource(item.iconRes);
-            int iconColor = isDanger
-                    ? DANGER_TEXT
-                    : ("pressNexus".equals(item.id) ? TEXT_PRIMARY : TEXT_SECONDARY);
+            int iconColor = isDanger ? DANGER_TEXT : TEXT_SECONDARY;
             iconView.setColorFilter(iconColor);
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(
                     dp(activity, iconDp),
@@ -1744,8 +1762,8 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         labelView.setTextColor(isDanger ? DANGER_TEXT : TEXT_PRIMARY);
         labelView.setTextSize(labelSp);
         labelView.setTypeface("pressNexus".equals(item.id) ? fontMedium : fontRegular);
-        labelView.setMaxLines(2);
-        labelView.setLineSpacing(0f, 0.95f);
+        labelView.setMaxLines(1);
+        labelView.setSingleLine(true);
         labelView.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(labelView, new LinearLayout.LayoutParams(
                 0,
@@ -1807,7 +1825,7 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
     ) {
         LinearLayout btn = new LinearLayout(activity);
         btn.setOrientation(LinearLayout.HORIZONTAL);
-        btn.setGravity(Gravity.CENTER_VERTICAL);
+        btn.setGravity(Gravity.CENTER);
         btn.setPadding(dp(activity, 6), padVPx, dp(activity, 6), padVPx);
         btn.setMinimumHeight(minHeightPx);
         btn.setFocusable(true);
@@ -1822,28 +1840,77 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
             iconView.setImageResource(item.iconRes);
             iconView.setColorFilter(isRecordingActive ? BAD_COLOR : TEXT_SECONDARY);
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(
-                    dp(activity, 16),
-                    dp(activity, 16)
+                    dp(activity, 15),
+                    dp(activity, 15)
             );
-            ip.rightMargin = dp(activity, 6);
+            ip.rightMargin = dp(activity, 5);
             btn.addView(iconView, ip);
         }
 
         TextView labelView = new TextView(activity);
         labelView.setText(item.label);
         labelView.setTextColor(isRecordingActive ? BAD_COLOR : TEXT_PRIMARY);
-        labelView.setTextSize(12);
+        labelView.setTextSize(11.5f);
         labelView.setTypeface(fontRegular);
-        labelView.setMaxLines(2);
-        labelView.setLineSpacing(0f, 0.95f);
+        labelView.setSingleLine(true);
         labelView.setEllipsize(TextUtils.TruncateAt.END);
         btn.addView(labelView, new LinearLayout.LayoutParams(
-                0,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
+                ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
         return btn;
+    }
+
+    private View createInlineChipButton(
+            Activity activity,
+            String text,
+            int accentColor,
+            Typeface fontMedium,
+            int minHeightPx,
+            Runnable onClick
+    ) {
+        TextView chip = new TextView(activity);
+        chip.setText(text);
+        chip.setTextColor(Color.parseColor("#D1D5DB"));
+        chip.setTextSize(11.5f);
+        chip.setTypeface(fontMedium);
+        chip.setSingleLine(true);
+        chip.setGravity(Gravity.CENTER);
+        chip.setMinHeight(minHeightPx);
+        chip.setMinWidth(dp(activity, 38));
+        chip.setPadding(dp(activity, 6), 0, dp(activity, 6), 0);
+        applyTabularNums(chip);
+        chip.setFocusable(true);
+        chip.setFocusableInTouchMode(true);
+        chip.setClickable(true);
+        chip.setBackground(createChipBackground(activity, accentColor));
+        chip.setOnClickListener(v -> onClick.run());
+        attachReliableTouchHandler(chip);
+        return chip;
+    }
+
+    private StateListDrawable createChipBackground(Context context, int accentColor) {
+        int radius = dp(context, 7);
+
+        GradientDrawable focused = new GradientDrawable();
+        focused.setCornerRadius(radius);
+        focused.setColor(Color.argb(38, 255, 255, 255));
+        focused.setStroke(dp(context, 2), accentColor);
+
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setCornerRadius(radius);
+        pressed.setColor(Color.argb(46, 255, 255, 255));
+
+        GradientDrawable normal = new GradientDrawable();
+        normal.setCornerRadius(radius);
+        normal.setColor(Color.argb(20, 255, 255, 255));
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
+        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        states.addState(new int[]{}, normal);
+        return states;
     }
 
     private View createToggleSwitch(Context context, boolean checked, int activeTrackColor) {
@@ -2110,6 +2177,8 @@ public class NativeInputDialogModule extends ReactContextBaseJavaModule {
         switch (id) {
             case "togglePerformance":
                 return R.drawable.ic_bs_activity;
+            case "imageEnhancement":
+                return R.drawable.ic_bs_enhance;
             case "performanceOptions":
                 return R.drawable.ic_bs_sliders;
             case "framegenOptions":

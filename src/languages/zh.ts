@@ -77,14 +77,14 @@ export default {
     'Frame interpolation': '帧插值',
     'Toggle Performance': '显示性能',
     'Toggle Virtual Gamepad': '虚拟手柄',
-    'Take Screenshot': '截取屏幕',
+    'Take Screenshot': '截图',
     'Screenshot saved to Pictures/XStreaming':
       '截图已保存至 Pictures/XStreaming',
     'Press Nexus': '按下西瓜键',
     'Long press Nexus': '长按西瓜键',
     Disconnect: '断开连接',
-    'Start Recording': '开始录制',
-    'Stop Recording': '停止录制',
+    'Start Recording': '录制',
+    'Stop Recording': '停止',
     'Recording started': '已开始录制',
     'Recording saved to Movies/XStreaming':
       '录制文件已保存至 Movies/XStreaming',
