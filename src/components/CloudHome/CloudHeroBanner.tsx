@@ -26,6 +26,7 @@ interface CloudHeroBannerProps {
   paddingH: number;
   isTvMode: boolean;
   compact?: boolean;
+  portrait?: boolean;
   isGamepadActive: boolean;
   focusedAction?: 'play' | 'star' | null;
   accentColor: string;
@@ -201,6 +202,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   paddingH,
   isTvMode,
   compact = false,
+  portrait = false,
   isGamepadActive,
   focusedAction = null,
   accentColor,
@@ -501,15 +503,23 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
     : [];
   const starred = isStarred(activeItem);
   const baseBg = isLight ? '#F1F3F6' : CLOUD_PALETTE.bg;
+  const portraitFadeBg = isLight ? '#F5F4FB' : '#141622';
 
   return (
+    <View
+      style={[
+        styles.outerWrap,
+        {
+          height,
+        },
+      ]}>
     <View
       onLayout={handleContainerLayout}
       style={[
         styles.container,
         {
           height,
-          backgroundColor: baseBg,
+          backgroundColor: portrait ? portraitFadeBg : baseBg,
         },
       ]}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -551,37 +561,57 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           style={StyleSheet.absoluteFill}
           pointerEvents="none">
           <Defs>
-            <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
-              <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.76'} />
-              <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.24'} />
-              <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
-              <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.28'} />
-            </LinearGradient>
-            <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.88'} />
-              <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.16'} />
-              <Stop offset="0.64" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
-              <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
-            </LinearGradient>
+            {!portrait && (
+              <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
+                <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.76'} />
+                <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.24'} />
+                <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
+                <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.28'} />
+              </LinearGradient>
+            )}
+            {portrait ? (
+              <LinearGradient id="heroPortraitVert" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#000000" stopOpacity="0.58" />
+                <Stop offset="0.22" stopColor="#000000" stopOpacity="0.08" />
+                <Stop offset="0.38" stopColor={portraitFadeBg} stopOpacity="0" />
+                <Stop offset="0.58" stopColor={portraitFadeBg} stopOpacity={isLight ? '0.42' : '0.38'} />
+                <Stop offset="0.76" stopColor={portraitFadeBg} stopOpacity={isLight ? '0.82' : '0.78'} />
+                <Stop offset="0.90" stopColor={portraitFadeBg} stopOpacity={isLight ? '0.96' : '0.95'} />
+                <Stop offset="1" stopColor={portraitFadeBg} stopOpacity="1" />
+              </LinearGradient>
+            ) : (
+              <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.88'} />
+                <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.16'} />
+                <Stop offset="0.64" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
+                <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
+              </LinearGradient>
+            )}
           </Defs>
-          <Rect width="100%" height="100%" fill="url(#heroHoriz)" />
-          <Rect width="100%" height="100%" fill="url(#heroVert)" />
+          {!portrait && <Rect width="100%" height="100%" fill="url(#heroHoriz)" />}
+          <Rect
+            width="100%"
+            height="100%"
+            fill={portrait ? 'url(#heroPortraitVert)' : 'url(#heroVert)'}
+          />
         </Svg>
       </View>
 
       <View
         style={[
           styles.contentOverlay,
+          portrait && styles.contentOverlayPortrait,
           {
             paddingHorizontal: paddingH,
-            paddingBottom: isTvMode ? 24 : compact ? 10 : 18,
+            paddingBottom: portrait ? 14 : isTvMode ? 24 : compact ? 10 : 18,
           },
         ]}>
         <Animated.View
           style={[
             styles.textBlock,
             compact && styles.textBlockCompact,
+            portrait && styles.textBlockPortrait,
             {
               opacity: contentAnim,
               transform: [
@@ -596,10 +626,11 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           ]}>
           <Pressable onPress={() => onOpenDetail(activeItem)}>
             <Text
-              numberOfLines={isTvMode ? 2 : 1}
+              numberOfLines={portrait || isTvMode ? 2 : 1}
               style={[
                 styles.title,
                 compact && styles.titleCompact,
+                portrait && styles.titlePortrait,
                 isTvMode && styles.titleTv,
                 isLight && styles.titleLight,
               ]}>
@@ -607,7 +638,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             </Text>
           </Pressable>
 
-          {publisher && !compact ? (
+          {!portrait && publisher && !compact ? (
             <Text
               numberOfLines={1}
               style={[
@@ -619,31 +650,32 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             </Text>
           ) : null}
 
-          {(categories.length > 0 || (compact && publisher)) && (
+          {(categories.length > 0 || ((compact || portrait) && publisher)) && (
             <View style={styles.genreRow}>
-              {compact && publisher ? (
+              {(compact || portrait) && publisher ? (
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.publisherCompact,
+                    portrait && styles.publisherPortrait,
                     isLight && styles.publisherLight,
                   ]}>
                   {publisher}
                 </Text>
               ) : null}
-              {categories.slice(0, compact ? 2 : 2).map(cat => (
+              {categories.slice(0, 2).map(cat => (
                 <View
                   key={cat}
                   style={[
                     styles.genrePill,
-                    compact && styles.genrePillCompact,
+                    (compact || portrait) && styles.genrePillCompact,
                     isLight && styles.genrePillLight,
                   ]}>
                   <Text
                     numberOfLines={1}
                     style={[
                       styles.genreText,
-                      compact && styles.genreTextCompact,
+                      (compact || portrait) && styles.genreTextCompact,
                       isTvMode && styles.genreTextTv,
                       isLight && styles.genreTextLight,
                     ]}>
@@ -654,7 +686,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             </View>
           )}
 
-          {description && (!compact || height >= 152) ? (
+          {!portrait && description && (!compact || height >= 152) ? (
             <Text
               numberOfLines={isTvMode ? 3 : compact ? 1 : 2}
               style={[
@@ -667,72 +699,115 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             </Text>
           ) : null}
 
-          <View style={[styles.actionsRow, compact && styles.actionsRowCompact]}>
-            <Pressable
-              focusable={true}
-              onPress={() => onPlay(activeItem)}
-              style={({pressed, focused}: any) => [
-                styles.playCta,
-                compact && styles.playCtaCompact,
-                isTvMode && styles.playCtaTv,
-                {backgroundColor: accentColor},
-                isLight && styles.playCtaLight,
-                (focused || (isGamepadActive && focusedAction === 'play')) && [
-                  styles.ctaFocused,
-                  {borderColor: isLight ? '#111827' : '#FFFFFF'},
-                ],
-                pressed && styles.pressed,
-              ]}>
-              <Icon
-                source="play"
-                size={isTvMode ? 22 : compact ? 16 : 19}
-                color="#FFFFFF"
-              />
-              <Text
-                style={[
-                  styles.playCtaText,
-                  compact && styles.playCtaTextCompact,
-                  isTvMode && styles.playCtaTextTv,
+          <View
+            style={[
+              styles.actionsRow,
+              compact && styles.actionsRowCompact,
+              portrait && styles.actionsRowPortrait,
+            ]}>
+            <View style={styles.actionsButtonsGroup}>
+              <Pressable
+                focusable={true}
+                onPress={() => onPlay(activeItem)}
+                style={({pressed, focused}: any) => [
+                  styles.playCta,
+                  compact && styles.playCtaCompact,
+                  portrait && styles.playCtaPortrait,
+                  isTvMode && styles.playCtaTv,
+                  {backgroundColor: accentColor},
+                  isLight && styles.playCtaLight,
+                  (focused || (isGamepadActive && focusedAction === 'play')) && [
+                    styles.ctaFocused,
+                    {borderColor: isLight ? '#111827' : '#FFFFFF'},
+                  ],
+                  pressed && styles.pressed,
                 ]}>
-                {t('Play', {defaultValue: 'Play'})}
-              </Text>
-            </Pressable>
+                <Icon
+                  source="play"
+                  size={isTvMode ? 22 : portrait ? 18 : compact ? 16 : 19}
+                  color="#FFFFFF"
+                />
+                <Text
+                  style={[
+                    styles.playCtaText,
+                    compact && styles.playCtaTextCompact,
+                    portrait && styles.playCtaTextPortrait,
+                    isTvMode && styles.playCtaTextTv,
+                  ]}>
+                  {t('Play', {defaultValue: 'Play'})}
+                </Text>
+              </Pressable>
 
-            <Pressable
-              focusable={true}
-              accessibilityLabel={
-                starred
-                  ? t('Favorited', {defaultValue: 'Favorited'})
-                  : t('Add to favorites', {defaultValue: 'Add to favorites'})
-              }
-              onPress={() => onToggleStar(activeItem)}
-              style={({pressed, focused}: any) => [
-                styles.starButton,
-                compact && styles.starButtonCompact,
-                isTvMode && styles.starButtonTv,
-                isLight && styles.starButtonLight,
-                (focused || (isGamepadActive && focusedAction === 'star')) && [
-                  styles.starButtonFocused,
-                  {borderColor: isLight ? accentColor : '#FFFFFF'},
-                ],
-                pressed && styles.pressed,
-              ]}>
-              <Icon
-                source={starred ? 'heart' : 'heart-outline'}
-                size={isTvMode ? 22 : compact ? 16 : 20}
-                color={
+              <Pressable
+                focusable={true}
+                accessibilityLabel={
                   starred
-                    ? accentColor
-                    : isLight
-                    ? '#111827'
-                    : CLOUD_PALETTE.textPrimary
+                    ? t('Favorited', {defaultValue: 'Favorited'})
+                    : t('Add to favorites', {defaultValue: 'Add to favorites'})
                 }
-              />
-            </Pressable>
+                onPress={() => onToggleStar(activeItem)}
+                style={({pressed, focused}: any) => [
+                  styles.starButton,
+                  compact && styles.starButtonCompact,
+                  portrait && styles.starButtonPortrait,
+                  isTvMode && styles.starButtonTv,
+                  isLight && styles.starButtonLight,
+                  (focused || (isGamepadActive && focusedAction === 'star')) && [
+                    styles.starButtonFocused,
+                    {borderColor: isLight ? accentColor : '#FFFFFF'},
+                  ],
+                  pressed && styles.pressed,
+                ]}>
+                <Icon
+                  source={
+                    portrait
+                      ? starred
+                        ? 'bookmark'
+                        : 'bookmark-outline'
+                      : starred
+                      ? 'heart'
+                      : 'heart-outline'
+                  }
+                  size={isTvMode ? 22 : portrait ? 19 : compact ? 16 : 20}
+                  color={
+                    starred
+                      ? accentColor
+                      : isLight
+                      ? '#111827'
+                      : CLOUD_PALETTE.textPrimary
+                  }
+                />
+              </Pressable>
+            </View>
+
+            {portrait && heroItems.length > 1 && (
+              <View style={styles.dotsRowPortrait}>
+                {heroItems.map((item, idx) => {
+                  const isActiveDot = idx === activeDotIndex;
+                  const key =
+                    item.productId || item.XCloudTitleId || item.titleId || idx;
+                  return (
+                    <Pressable
+                      key={String(key)}
+                      onPress={() => onSelectIndex(idx)}
+                      hitSlop={{top: 10, bottom: 10, left: 6, right: 6}}
+                      style={[
+                        styles.dot,
+                        isActiveDot
+                          ? [styles.dotActivePortrait, {backgroundColor: accentColor}]
+                          : isLight
+                          ? styles.dotInactiveLight
+                          : styles.dotInactive,
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+            )}
           </View>
         </Animated.View>
 
-        {heroItems.length > 1 && (
+        {!portrait && heroItems.length > 1 && (
           <View style={styles.dotsRow}>
             {heroItems.map((item, idx) => {
               const isActiveDot = idx === activeDotIndex;
@@ -758,10 +833,41 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         )}
       </View>
     </View>
+      {portrait && (
+        <View
+          pointerEvents="none"
+          renderToHardwareTextureAndroid={true}
+          style={styles.portraitBottomFeather}>
+          <Svg width="100%" height="100%" pointerEvents="none">
+            <Defs>
+              <LinearGradient id="heroPortraitFeather" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={portraitFadeBg} stopOpacity="1" />
+                <Stop offset="0.45" stopColor={portraitFadeBg} stopOpacity="0.45" />
+                <Stop offset="1" stopColor={portraitFadeBg} stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#heroPortraitFeather)" />
+          </Svg>
+        </View>
+      )}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  outerWrap: {
+    width: '100%',
+    position: 'relative',
+    overflow: 'visible',
+  },
+  portraitBottomFeather: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: -36,
+    height: 36,
+    zIndex: 0,
+  },
   container: {
     width: '100%',
     position: 'relative',
@@ -779,6 +885,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 16,
   },
+  contentOverlayPortrait: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    justifyContent: 'flex-end',
+    width: '100%',
+    gap: 0,
+  },
   textBlock: {
     flex: 1,
     maxWidth: 560,
@@ -788,6 +901,15 @@ const styles = StyleSheet.create({
   textBlockCompact: {
     maxWidth: 440,
     gap: 4,
+  },
+  textBlockPortrait: {
+    flex: 0,
+    width: '100%',
+    maxWidth: '100%',
+    gap: 5,
+  },
+  publisherPortrait: {
+    fontSize: 12,
   },
   title: {
     color: CLOUD_PALETTE.textPrimary,
@@ -800,6 +922,11 @@ const styles = StyleSheet.create({
     fontSize: 21,
     lineHeight: 25,
     letterSpacing: 0,
+  },
+  titlePortrait: {
+    fontSize: 24,
+    lineHeight: 29,
+    letterSpacing: -0.3,
   },
   titleTv: {
     fontSize: 40,
@@ -888,6 +1015,15 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
+  actionsRowPortrait: {
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  actionsButtonsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   playCta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -903,6 +1039,11 @@ const styles = StyleSheet.create({
     shadowOffset: {width: 0, height: 1},
     shadowOpacity: 0.12,
     shadowRadius: 3,
+  },
+  playCtaPortrait: {
+    height: 40,
+    paddingHorizontal: 20,
+    borderRadius: 20,
   },
   playCtaLight: {
     borderColor: 'transparent',
@@ -927,6 +1068,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.1,
   },
+  playCtaTextPortrait: {
+    fontSize: 13.5,
+  },
   playCtaTextCompact: {
     fontSize: 12,
   },
@@ -946,6 +1090,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(28, 34, 43, 0.82)',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  starButtonPortrait: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   starButtonCompact: {
     width: 34,
@@ -972,12 +1121,20 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingBottom: 6,
   },
+  dotsRowPortrait: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
   dot: {
-    height: 7,
-    borderRadius: 4,
+    height: 6,
+    borderRadius: 3,
   },
   dotActive: {
     width: 22,
+  },
+  dotActivePortrait: {
+    width: 18,
   },
   dotInactive: {
     width: 7,

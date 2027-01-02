@@ -97,7 +97,7 @@ export function computeCloudLayout(
     : 78;
 
   const showBottomNav = mode === 'portrait';
-  const bottomNavHeight = showBottomNav ? 62 : 0;
+  const bottomNavHeight = showBottomNav ? 74 : 0;
 
   const availableWidth = Math.max(
     260,
@@ -117,9 +117,12 @@ export function computeCloudLayout(
 
   const gap = mode === 'tv' ? 16 : mode === 'landscape-compact' ? 8 : 10;
 
-  const showHero = isLandscape && safeH >= 300;
+  const showHero =
+    (isLandscape && safeH >= 300) || (mode === 'portrait' && safeH >= 480);
   const heroHeight = showHero
-    ? mode === 'tv'
+    ? mode === 'portrait'
+      ? clamp(Math.round(safeH * 0.44), 310, 410)
+      : mode === 'tv'
       ? clamp(Math.round(safeH * 0.48), 290, 460)
       : mode === 'landscape-compact'
       ? clamp(Math.round(safeH * 0.42), 128, 178)

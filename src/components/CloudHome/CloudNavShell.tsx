@@ -1,5 +1,6 @@
 import React from 'react';
 import {Image, Pressable, StyleSheet, Text, View} from 'react-native';
+import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import {Icon, useTheme} from 'react-native-paper';
 import {useTranslation} from 'react-i18next';
 import XboxLogo from '../XboxLogo';
@@ -274,8 +275,12 @@ interface CloudBottomNavProps {
   activeKey: CloudNavKey;
   focusedKey?: CloudNavKey | null;
   onSelect: (key: CloudNavKey) => void;
+  onSearchPress?: () => void;
+  isSearchFocused?: boolean;
+  isSearchActive?: boolean;
   accentColor: string;
   showNavHints?: boolean;
+  footerHints?: {button: string; label: string}[];
 }
 
 export const CloudBottomNav: React.FC<CloudBottomNavProps> = React.memo(
@@ -284,100 +289,224 @@ export const CloudBottomNav: React.FC<CloudBottomNavProps> = React.memo(
     activeKey,
     focusedKey = null,
     onSelect,
+    onSearchPress,
+    isSearchFocused = false,
+    isSearchActive = false,
     accentColor,
     showNavHints = false,
+    footerHints,
   }) => {
     const theme = useTheme();
     const isLight = !theme.dark;
     const {t} = useTranslation();
     const mutedColor = isLight ? '#4B5563' : CLOUD_PALETTE.textSecondary;
+    const scrimColor = isLight ? '#F1F3F6' : CLOUD_PALETTE.bg;
+    const microHints = React.useMemo(() => {
+      if (!showNavHints || !footerHints?.length) {
+        return [];
+      }
+      return footerHints
+        .filter(h => !(onSearchPress && h.button === 'Y'))
+        .slice(0, 4);
+    }, [showNavHints, footerHints, onSearchPress]);
+    const bottomPad = Math.max(layout.safeBottom, microHints.length > 0 ? 8 : 12);
 
     return (
       <View
+        pointerEvents="box-none"
         style={[
-          styles.bottomNav,
-          isLight && styles.bottomNavLight,
+          styles.floatingDockOverlay,
           {
-            paddingBottom: Math.max(layout.safeBottom, 8),
-            paddingLeft: layout.safeLeft,
-            paddingRight: layout.safeRight,
-            minHeight: layout.bottomNavHeight + layout.safeBottom,
+            paddingBottom: bottomPad,
+            paddingLeft: Math.max(layout.safeLeft, 14),
+            paddingRight: Math.max(layout.safeRight, 14),
           },
         ]}>
-        {showNavHints && (
+        <View
+          pointerEvents="none"
+          renderToHardwareTextureAndroid={true}
+          style={styles.floatingDockScrim}>
+          <Svg width="100%" height="100%" pointerEvents="none">
+            <Defs>
+              <LinearGradient id="bottomDockScrim" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={scrimColor} stopOpacity="0" />
+                <Stop offset="0.52" stopColor={scrimColor} stopOpacity="0.68" />
+                <Stop offset="1" stopColor={scrimColor} stopOpacity="0.96" />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#bottomDockScrim)" />
+          </Svg>
+        </View>
+
+        <View pointerEvents="box-none" style={styles.floatingDockRow}>
           <View
             style={[
-              styles.navHintBadgeBottom,
-              isLight && styles.navHintBadgeLight,
+              styles.floatingPill,
+              isLight && styles.floatingPillLight,
             ]}>
-            <Text
-              style={[
-                styles.navHintBadgeText,
-                isLight && styles.navHintBadgeTextLight,
-              ]}>
-              LB
-            </Text>
+            {showNavHints && (
+              <View
+                style={[
+                  styles.navHintBadgeBottom,
+                  isLight && styles.navHintBadgeLight,
+                ]}>
+                <Text
+                  style={[
+                    styles.navHintBadgeText,
+                    isLight && styles.navHintBadgeTextLight,
+                  ]}>
+                  LB
+                </Text>
+              </View>
+            )}
+            {PRIMARY_NAV_ITEMS.map(item => {
+              const isActive = activeKey === item.key;
+              const isFocused = focusedKey === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  focusable={true}
+                  accessibilityRole="tab"
+                  accessibilityLabel={t(item.labelKey, {
+                    defaultValue: item.fallbackLabel,
+                  })}
+                  accessibilityState={{selected: isActive}}
+                  onPress={() => onSelect(item.key)}
+                  style={({pressed, focused}: any) => [
+                    styles.floatingTabItem,
+                    isActive
+                      ? [
+                          styles.floatingTabItemActive,
+                          {
+                            backgroundColor:
+                              accentColor + (isLight ? '1F' : '26'),
+                          },
+                        ]
+                      : styles.floatingTabItemInactive,
+                    (isFocused || focused) && [
+                      styles.bottomNavItemFocused,
+                      {borderColor: accentColor},
+                    ],
+                    pressed && styles.pressed,
+                  ]}>
+                  <Icon
+                    source={isActive ? item.iconActive : item.icon}
+                    size={20}
+                    color={isActive ? accentColor : mutedColor}
+                  />
+                  {isActive && (
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.floatingTabLabel,
+                        {color: accentColor},
+                      ]}>
+                      {t(item.labelKey, {defaultValue: item.fallbackLabel})}
+                    </Text>
+                  )}
+                </Pressable>
+              );
+            })}
+            {showNavHints && (
+              <View
+                style={[
+                  styles.navHintBadgeBottom,
+                  isLight && styles.navHintBadgeLight,
+                ]}>
+                <Text
+                  style={[
+                    styles.navHintBadgeText,
+                    isLight && styles.navHintBadgeTextLight,
+                  ]}>
+                  RB
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-        {PRIMARY_NAV_ITEMS.map(item => {
-          const isActive = activeKey === item.key;
-          const isFocused = focusedKey === item.key;
-          return (
+
+          {onSearchPress && (
             <Pressable
-              key={item.key}
               focusable={true}
-              accessibilityRole="tab"
-              accessibilityLabel={t(item.labelKey, {
-                defaultValue: item.fallbackLabel,
-              })}
-              accessibilityState={{selected: isActive}}
-              onPress={() => onSelect(item.key)}
+              accessibilityRole="button"
+              accessibilityLabel={t('Search', {defaultValue: 'Search'})}
+              onPress={onSearchPress}
               style={({pressed, focused}: any) => [
-                styles.bottomNavItem,
-                (isFocused || focused) && [
-                  styles.bottomNavItemFocused,
+                styles.floatingSearchBtn,
+                isLight && styles.floatingSearchBtnLight,
+                isSearchActive && {
+                  borderColor: accentColor + '80',
+                  backgroundColor: isLight
+                    ? '#FFFFFF'
+                    : 'rgba(24, 30, 40, 0.96)',
+                },
+                (isSearchFocused || focused) && [
+                  styles.floatingSearchBtnFocused,
                   {borderColor: accentColor},
                 ],
                 pressed && styles.pressed,
               ]}>
-              <View
-                style={[
-                  styles.bottomNavIconWrap,
-                  isActive && {
-                    backgroundColor: accentColor + (isLight ? '1F' : '24'),
-                  },
-                ]}>
-                <Icon
-                  source={isActive ? item.iconActive : item.icon}
-                  size={21}
-                  color={isActive ? accentColor : mutedColor}
-                />
-              </View>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.bottomNavLabel,
-                  {color: isActive ? accentColor : mutedColor},
-                  isActive && styles.bottomNavLabelActive,
-                ]}>
-                {t(item.labelKey, {defaultValue: item.fallbackLabel})}
-              </Text>
+              <Icon
+                source="magnify"
+                size={21}
+                color={
+                  isSearchActive
+                    ? accentColor
+                    : isLight
+                    ? '#111827'
+                    : CLOUD_PALETTE.textPrimary
+                }
+              />
+              {showNavHints && (
+                <View
+                  style={[
+                    styles.searchHintBadge,
+                    isLight && styles.navHintBadgeLight,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.searchHintText,
+                      isLight && styles.navHintBadgeTextLight,
+                    ]}>
+                    Y
+                  </Text>
+                </View>
+              )}
             </Pressable>
-          );
-        })}
-        {showNavHints && (
-          <View
-            style={[
-              styles.navHintBadgeBottom,
-              isLight && styles.navHintBadgeLight,
-            ]}>
-            <Text
-              style={[
-                styles.navHintBadgeText,
-                isLight && styles.navHintBadgeTextLight,
-              ]}>
-              RB
-            </Text>
+          )}
+        </View>
+
+        {microHints.length > 0 && (
+          <View pointerEvents="none" style={styles.microHintStrip}>
+            {microHints.map((hint, idx) => {
+              const glyph = hint.button === 'MENU' ? '≡' : hint.button;
+              return (
+                <View
+                  key={`${hint.button}_${idx}`}
+                  style={styles.microHintItem}>
+                  <View
+                    style={[
+                      styles.microHintKeycap,
+                      isLight && styles.microHintKeycapLight,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.microHintKeycapText,
+                        isLight && styles.microHintKeycapTextLight,
+                      ]}>
+                      {glyph}
+                    </Text>
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.microHintLabel,
+                      isLight && styles.microHintLabelLight,
+                    ]}>
+                    {hint.label}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         )}
       </View>
@@ -481,50 +610,153 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     backgroundColor: 'transparent',
   },
-  bottomNav: {
+  floatingDockOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 28,
+    zIndex: 25,
+  },
+  floatingDockScrim: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  floatingDockRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(16, 18, 24, 0.98)',
-    borderTopWidth: 1,
-    borderTopColor: CLOUD_PALETTE.border,
-    paddingTop: 6,
-    paddingHorizontal: 8,
+    gap: 10,
   },
-  bottomNavLight: {
-    backgroundColor: '#FFFFFF',
-    borderTopColor: 'rgba(17, 24, 39, 0.09)',
-  },
-  bottomNavItem: {
+  floatingPill: {
     flex: 1,
-    minWidth: 0,
-    minHeight: 48,
+    height: 56,
+    borderRadius: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    gap: 2,
+    backgroundColor: 'rgba(20, 24, 33, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    elevation: 10,
+    shadowColor: '#000000',
+    shadowOffset: {width: 0, height: 6},
+    shadowOpacity: 0.36,
+    shadowRadius: 14,
+  },
+  floatingPillLight: {
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderColor: 'rgba(17, 24, 39, 0.10)',
+    elevation: 8,
+    shadowOpacity: 0.14,
+  },
+  floatingTabItem: {
+    height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    borderRadius: 12,
+    gap: 6,
     borderWidth: 1.5,
     borderColor: 'transparent',
-    paddingVertical: 3,
+  },
+  floatingTabItemActive: {
+    paddingHorizontal: 13,
+    flexShrink: 1,
+  },
+  floatingTabItemInactive: {
+    flex: 1,
+    minWidth: 38,
+  },
+  floatingTabLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  floatingSearchBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(20, 24, 33, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    elevation: 10,
+    shadowColor: '#000000',
+    shadowOffset: {width: 0, height: 6},
+    shadowOpacity: 0.36,
+    shadowRadius: 14,
+  },
+  floatingSearchBtnLight: {
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderColor: 'rgba(17, 24, 39, 0.10)',
+    elevation: 8,
+    shadowOpacity: 0.14,
+  },
+  floatingSearchBtnFocused: {
+    borderWidth: 2,
+    transform: [{scale: 1.04}],
+  },
+  searchHintBadge: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    minWidth: 14,
+    height: 14,
+    paddingHorizontal: 3,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  searchHintText: {
+    color: '#F5F5F5',
+    fontSize: 8.5,
+    fontWeight: '700',
+  },
+  microHintStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    marginTop: 7,
+  },
+  microHintItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  microHintKeycap: {
+    minWidth: 15,
+    height: 15,
+    paddingHorizontal: 3,
+    borderRadius: 7.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  microHintKeycapLight: {
+    backgroundColor: 'rgba(17, 24, 39, 0.10)',
+  },
+  microHintKeycapText: {
+    color: '#E5E7EB',
+    fontSize: 8.5,
+    fontWeight: '700',
+    lineHeight: 11,
+  },
+  microHintKeycapTextLight: {
+    color: '#1F2937',
+  },
+  microHintLabel: {
+    color: 'rgba(229, 231, 235, 0.72)',
+    fontSize: 10,
+    fontWeight: '500',
+  },
+  microHintLabelLight: {
+    color: '#4B5563',
   },
   bottomNavItemFocused: {
     borderWidth: 1.5,
-  },
-  bottomNavIconWrap: {
-    minWidth: 44,
-    height: 30,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  bottomNavLabel: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  bottomNavLabelActive: {
-    fontWeight: '600',
   },
   navHintBadge: {
     paddingHorizontal: 6,

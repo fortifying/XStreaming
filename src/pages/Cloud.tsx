@@ -2,6 +2,7 @@ import React from 'react';
 import {
   StyleSheet,
   View,
+  Animated,
   FlatList,
   ActivityIndicator,
   Platform,
@@ -30,6 +31,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   useGamepadNavigation,
   useGamepadActiveState,
@@ -1765,9 +1767,40 @@ function CloudScreen({ navigation, route }: any) {
     [navigation, displayTier],
   );
 
+  const [portraitSearchOpen, setPortraitSearchOpen] = React.useState(false);
+
   const handleOpenSearch = React.useCallback(() => {
+    if (!isLandscape) {
+      setPortraitSearchOpen(true);
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 60);
+      return;
+    }
     searchInputRef.current?.focus();
+  }, [isLandscape]);
+
+  const handleClosePortraitSearch = React.useCallback(() => {
+    searchInputRef.current?.blur();
+    setIsSearchInputFocused(false);
+    Keyboard.dismiss();
+    setKeyword('');
+    setCurrentPage(1);
+    setPortraitSearchOpen(false);
   }, []);
+
+  const handleTogglePortraitSearch = React.useCallback(() => {
+    if (portraitSearchOpen && keyword.length === 0) {
+      handleClosePortraitSearch();
+      return;
+    }
+    setPortraitSearchOpen(true);
+    setFocusedSection('header');
+    setFocusedHeaderItem('search');
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 60);
+  }, [portraitSearchOpen, keyword.length, handleClosePortraitSearch]);
 
   const handleSearchChange = React.useCallback((text: string) => {
     setKeyword(text);
@@ -2056,7 +2089,7 @@ function CloudScreen({ navigation, route }: any) {
   const [isGamepadActive, setIsGamepadActive] = useGamepadActiveState();
   const isGamepadConnected = useGamepadConnectedState();
   const shouldHidePlayButton =
-    Platform.isTV || (isGamepadConnected && isGamepadActive);
+    Platform.isTV || !isLandscape || (isGamepadConnected && isGamepadActive);
   const sectionListRefs = React.useRef<Record<string, any>>({});
   const carouselScrollLeftMap = React.useRef<Record<string, number>>({});
   const lastCarouselFocusRef = React.useRef<{
@@ -2078,8 +2111,11 @@ function CloudScreen({ navigation, route }: any) {
   const [focusedHeroAction, setFocusedHeroAction] = React.useState<
     'play' | 'star'
   >('play');
+  const [focusedPortraitControl, setFocusedPortraitControl] = React.useState<
+    'sort' | 'filter'
+  >('sort');
   const [focusedHeaderItem, setFocusedHeaderItem] = React.useState<
-    'playtime' | 'search' | 'sort' | 'filter' | 'region' | 'back'
+    'playtime' | 'search' | 'sort' | 'filter' | 'region' | 'settings' | 'back'
   >('search');
 
   // Available sections list for controller navigation
@@ -2182,7 +2218,12 @@ function CloudScreen({ navigation, route }: any) {
 
   // Keep focus state valid when categories or lists change
   React.useEffect(() => {
-    if (focusedSection === 'header' || focusedSection === 'hero') return;
+    if (
+      focusedSection === 'header' ||
+      focusedSection === 'hero' ||
+      focusedSection === 'controls'
+    )
+      return;
     if (availableSections.length > 0) {
       const currentExists = availableSections.some(
         s => s.id === focusedSection,
@@ -2224,13 +2265,14 @@ function CloudScreen({ navigation, route }: any) {
       clearRestoreScrollTimers();
       if (filterCategory === 'all') {
         const isTopOrHeader =
-          focusedSection === 'header' || focusedSection === 'hero';
-        const savedSection = isTopOrHeader
-          ? availableSections[0]?.id || 'recent'
-          : focusedSection;
+          focusedSection === 'header' ||
+          focusedSection === 'hero' ||
+          focusedSection === 'controls';
+        const savedSection = focusedSection;
         const savedIndex = isTopOrHeader ? 0 : focusedIndex;
         const curSec = availableSections.find(s => s.id === savedSection);
         const isShowAllCard = !!(
+          !isTopOrHeader &&
           curSec &&
           curSec.hasMore &&
           savedIndex === curSec.data.length
@@ -2240,7 +2282,7 @@ function CloudScreen({ navigation, route }: any) {
           ? 0
           : Math.max(0, currentScrollOffsetRef.current || 0);
         const scrollLeft =
-          savedSection !== 'grid'
+          !isTopOrHeader && savedSection !== 'grid'
             ? carouselScrollLeftMap.current[savedSection] || 0
             : 0;
 
@@ -2255,6 +2297,8 @@ function CloudScreen({ navigation, route }: any) {
 
       setFilterCategory(categoryKey);
       setCurrentPage(1);
+      setFocusedSection('grid');
+      setFocusedIndex(0);
       currentScrollOffsetRef.current = 0;
       flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
       requestAnimationFrame(() => {
@@ -2278,7 +2322,7 @@ function CloudScreen({ navigation, route }: any) {
     setFilterCategory('all');
     setCurrentPage(1);
 
-    if (saved) {
+    if (saved && saved.section !== 'grid') {
       setFocusedSection(saved.section);
       setFocusedIndex(saved.index);
 
@@ -2322,14 +2366,17 @@ function CloudScreen({ navigation, route }: any) {
     } else {
       currentScrollOffsetRef.current = 0;
       flatListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
-      setFocusedSection(availableSections[0]?.id || 'recent');
+      setFocusedSection(
+        layout.showHero ? 'hero' : preferredFocusSection,
+      );
       setFocusedIndex(0);
     }
   }, [
-    availableSections,
     clearRestoreScrollTimers,
     GAP,
     horizontalCardWidth,
+    layout.showHero,
+    preferredFocusSection,
     visibleCardsCount,
   ]);
 
@@ -2402,15 +2449,26 @@ function CloudScreen({ navigation, route }: any) {
     return merged;
   }, [recentTitles, playWithGamePassTitles, newTitles, titles]);
 
+  const isPortraitFullBleed =
+    !isLandscape &&
+    !layout.isTvMode &&
+    layout.showHero &&
+    heroItems.length > 0 &&
+    filterCategory === 'all' &&
+    keyword.length === 0 &&
+    !portraitSearchOpen;
+
   const isHeroVisible =
     layout.showHero &&
     heroItems.length > 0 &&
     filterCategory === 'all' &&
-    keyword.length === 0;
+    keyword.length === 0 &&
+    !portraitSearchOpen;
   const heroOffset = isHeroVisible
     ? layout.heroHeight +
-      (layout.isTvMode ? 20 : layout.isCompactHeight ? 10 : 14) -
-      6
+      (!isLandscape
+        ? 56
+        : (layout.isTvMode ? 20 : layout.isCompactHeight ? 10 : 14) - 6)
     : 0;
 
   // Keep the hero synced with the focused card in the top carousel row only
@@ -2534,31 +2592,49 @@ function CloudScreen({ navigation, route }: any) {
     }
 
     // Portrait 2D navigation
+    const hasPortraitSearchBar = portraitSearchOpen || keyword.length > 0;
+    const isTopRow =
+      focusedHeaderItem === 'playtime' ||
+      focusedHeaderItem === 'region' ||
+      focusedHeaderItem === 'settings';
+
     if (direction === 'left') {
-      if (focusedHeaderItem === 'region') setFocusedHeaderItem('playtime');
+      if (focusedHeaderItem === 'settings') setFocusedHeaderItem('region');
+      else if (focusedHeaderItem === 'region') setFocusedHeaderItem('playtime');
       else if (focusedHeaderItem === 'filter') setFocusedHeaderItem('sort');
-      else if (focusedHeaderItem === 'sort' && filterCategory !== 'all')
-        setFocusedHeaderItem('back');
+      else if (focusedHeaderItem === 'sort') {
+        if (hasPortraitSearchBar) setFocusedHeaderItem('search');
+        else if (filterCategory !== 'all') setFocusedHeaderItem('back');
+      }
     } else if (direction === 'right') {
       if (focusedHeaderItem === 'playtime') setFocusedHeaderItem('region');
-      else if (focusedHeaderItem === 'sort' && filterCategory === 'all')
+      else if (focusedHeaderItem === 'region') setFocusedHeaderItem('settings');
+      else if (focusedHeaderItem === 'search') setFocusedHeaderItem('sort');
+      else if (focusedHeaderItem === 'sort' && filterCategory === 'all' && hasPortraitSearchBar)
         setFocusedHeaderItem('filter');
       else if (focusedHeaderItem === 'back') setFocusedHeaderItem('sort');
     } else if (direction === 'up') {
       if (
+        focusedHeaderItem === 'search' ||
         focusedHeaderItem === 'sort' ||
         focusedHeaderItem === 'filter' ||
         focusedHeaderItem === 'back'
       ) {
-        setFocusedHeaderItem('search');
-      } else if (focusedHeaderItem === 'search') {
         setFocusedHeaderItem('playtime');
       }
     } else if (direction === 'down') {
-      if (focusedHeaderItem === 'playtime' || focusedHeaderItem === 'region') {
-        setFocusedHeaderItem('search');
-      } else if (focusedHeaderItem === 'search') {
-        setFocusedHeaderItem(filterCategory !== 'all' ? 'back' : 'sort');
+      if (isTopRow) {
+        if (isHeroVisible) {
+          setFocusedSection('hero');
+          setFocusedHeroAction('play');
+          flatListRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+        } else if (hasPortraitSearchBar) {
+          setFocusedHeaderItem('search');
+        } else if (filterCategory !== 'all') {
+          setFocusedHeaderItem('back');
+        } else if (availableSections.length > 0) {
+          restoreFocusToSection(availableSections[0]);
+        }
       } else if (availableSections.length > 0) {
         restoreFocusToSection(availableSections[0]);
       }
@@ -2655,6 +2731,10 @@ function CloudScreen({ navigation, route }: any) {
         setFocusedHeroAction('star');
         return;
       }
+      if (focusedSection === 'controls') {
+        setFocusedPortraitControl('filter');
+        return;
+      }
 
       const curSec = availableSections.find(s => s.id === focusedSection);
       if (!curSec || !curSec.data.length) return;
@@ -2715,6 +2795,10 @@ function CloudScreen({ navigation, route }: any) {
         setFocusedHeroAction('play');
         return;
       }
+      if (focusedSection === 'controls') {
+        setFocusedPortraitControl('sort');
+        return;
+      }
 
       if (focusedIndex > 0) {
         const prevIdx = focusedIndex - 1;
@@ -2753,6 +2837,21 @@ function CloudScreen({ navigation, route }: any) {
         return;
       }
       if (focusedSection === 'hero') {
+        if (!isLandscape && isPortraitFullBleed) {
+          setFocusedSection('controls');
+          setFocusedPortraitControl('sort');
+          return;
+        }
+        if (availableSections.length > 0) {
+          restoreFocusToSection(availableSections[0]);
+          flatListRef.current?.scrollToOffset?.({
+            offset: 0,
+            animated: true,
+          });
+        }
+        return;
+      }
+      if (focusedSection === 'controls') {
         if (availableSections.length > 0) {
           restoreFocusToSection(availableSections[0]);
           flatListRef.current?.scrollToOffset?.({
@@ -2853,6 +2952,17 @@ function CloudScreen({ navigation, route }: any) {
       if (focusedSection === 'hero') {
         setFocusedSection('header');
         setFocusedHeaderItem('playtime');
+        flatListRef.current?.scrollToOffset?.({ offset: 0, animated: true });
+        return;
+      }
+      if (focusedSection === 'controls') {
+        if (isHeroVisible) {
+          setFocusedSection('hero');
+          setFocusedHeroAction('play');
+        } else {
+          setFocusedSection('header');
+          setFocusedHeaderItem('playtime');
+        }
         flatListRef.current?.scrollToOffset?.({ offset: 0, animated: true });
         return;
       }
@@ -2978,8 +3088,13 @@ function CloudScreen({ navigation, route }: any) {
             } catch (e) { }
           }
         } else if (isHeroVisible) {
-          setFocusedSection('hero');
-          setFocusedHeroAction('play');
+          if (!isLandscape && isPortraitFullBleed) {
+            setFocusedSection('controls');
+            setFocusedPortraitControl('sort');
+          } else {
+            setFocusedSection('hero');
+            setFocusedHeroAction('play');
+          }
           flatListRef.current?.scrollToOffset?.({
             offset: 0,
             animated: true,
@@ -3015,9 +3130,21 @@ function CloudScreen({ navigation, route }: any) {
           case 'region':
             setShowRegionModal(true);
             break;
+          case 'settings':
+            navigation.navigate('Settings');
+            break;
           case 'back':
             handleBackToHome();
             break;
+        }
+        return;
+      }
+
+      if (focusedSection === 'controls') {
+        if (focusedPortraitControl === 'sort') {
+          setShowSortModal(true);
+        } else {
+          setShowFilterModal(true);
         }
         return;
       }
@@ -3056,6 +3183,15 @@ function CloudScreen({ navigation, route }: any) {
       handleDirectPlay(curSec.data[focusedIndex]);
     },
     onActionY: () => {
+      if (
+        !isLandscape &&
+        (focusedSection === 'hero' ||
+          focusedSection === 'controls' ||
+          (focusedSection === 'header' && isPortraitFullBleed))
+      ) {
+        handleOpenSearch();
+        return;
+      }
       if (focusedSection === 'header' || focusedSection === 'grid') {
         setShowSortModal(true);
         return;
@@ -3072,6 +3208,8 @@ function CloudScreen({ navigation, route }: any) {
         Keyboard.dismiss();
       } else if (keyword.length > 0) {
         handleClearSearch();
+      } else if (!isLandscape && portraitSearchOpen) {
+        setPortraitSearchOpen(false);
       } else if (filterCategory !== 'all') {
         handleBackToHome();
       } else {
@@ -3176,17 +3314,22 @@ function CloudScreen({ navigation, route }: any) {
   const isCarouselSectionActive =
     isGamepadActive &&
     focusedSection !== 'grid' &&
-    focusedSection !== 'header';
+    focusedSection !== 'header' &&
+    focusedSection !== 'hero' &&
+    focusedSection !== 'controls';
   const activeCarouselSection = isCarouselSectionActive ? focusedSection : null;
   const activeCarouselIndex = isCarouselSectionActive ? focusedIndex : -1;
 
   const handleNavSelect = React.useCallback(
     (key: CloudNavKey) => {
       if (key === 'home') {
+        setPortraitSearchOpen(false);
         handleBackToHome();
       } else if (key === 'gamepass') {
+        setPortraitSearchOpen(false);
         handleShowAll('play_gamepass');
       } else if (key === 'favorites') {
+        setPortraitSearchOpen(false);
         handleShowAll('favorites');
       } else if (key === 'friends') {
         navigation.navigate('Friends');
@@ -3216,12 +3359,18 @@ function CloudScreen({ navigation, route }: any) {
 
     return (
       <View style={styles.carouselsContainer}>
-        {layout.showHero && heroItems.length > 0 && (
+        {layout.showHero && heroItems.length > 0 && !portraitSearchOpen && (
           <View
             style={{
               marginHorizontal: -PADDING_H,
-              marginTop: -6,
-              marginBottom: layout.isTvMode ? 20 : layout.isCompactHeight ? 10 : 14,
+              marginTop: !isLandscape ? 0 : -6,
+              marginBottom: !isLandscape
+                ? 12
+                : layout.isTvMode
+                  ? 20
+                  : layout.isCompactHeight
+                    ? 10
+                    : 14,
             }}>
             <CloudHeroBanner
               items={heroItems}
@@ -3232,6 +3381,7 @@ function CloudScreen({ navigation, route }: any) {
               paddingH={PADDING_H}
               isTvMode={layout.isTvMode}
               compact={layout.isCompactHeight}
+              portrait={!isLandscape}
               isGamepadActive={isGamepadActive}
               focusedAction={
                 isGamepadActive && focusedSection === 'hero'
@@ -3244,6 +3394,92 @@ function CloudScreen({ navigation, route }: any) {
               onOpenDetail={handleViewDetail}
               onToggleStar={handleToggleStar}
             />
+          </View>
+        )}
+        {!isLandscape && isPortraitFullBleed && (
+          <View style={styles.portraitUtilityRow}>
+            <View style={styles.portraitUtilityButtons}>
+              <Pressable
+                focusable={true}
+                onPress={() => setShowSortModal(true)}
+                accessibilityLabel={t('Sort', { defaultValue: 'Sort' })}
+                accessibilityRole="button"
+                style={({ pressed, focused }: any) => [
+                  styles.portraitUtilityPill,
+                  isLight && styles.portraitPillLight,
+                  sortBy !== 'relevance' && {
+                    borderColor: primary + '66',
+                    backgroundColor: primary + '1A',
+                  },
+                  ((isGamepadActive &&
+                    focusedSection === 'controls' &&
+                    focusedPortraitControl === 'sort') ||
+                    focused) && [
+                    styles.pillButtonFocused,
+                    { borderColor: isLight ? primary : '#FFFFFF' },
+                  ],
+                  pressed && { opacity: 0.78 },
+                ]}>
+                <Icon
+                  source="sort-variant"
+                  size={15}
+                  color={
+                    sortBy !== 'relevance'
+                      ? primary
+                      : isLight
+                        ? '#374151'
+                        : '#E5E7EB'
+                  }
+                />
+                <Text
+                  style={[
+                    styles.portraitUtilityText,
+                    isLight && styles.countTextLight,
+                    sortBy !== 'relevance' && { color: primary },
+                  ]}>
+                  {t('Sort', { defaultValue: 'Sort' })}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                focusable={true}
+                onPress={() => setShowFilterModal(true)}
+                accessibilityLabel={t('Filter', { defaultValue: 'Filter' })}
+                accessibilityRole="button"
+                style={({ pressed, focused }: any) => [
+                  styles.portraitUtilityPill,
+                  isLight && styles.portraitPillLight,
+                  ((isGamepadActive &&
+                    focusedSection === 'controls' &&
+                    focusedPortraitControl === 'filter') ||
+                    focused) && [
+                    styles.pillButtonFocused,
+                    { borderColor: isLight ? primary : '#FFFFFF' },
+                  ],
+                  pressed && { opacity: 0.78 },
+                ]}>
+                <Icon
+                  source="filter-variant"
+                  size={15}
+                  color={isLight ? '#374151' : '#E5E7EB'}
+                />
+                <Text
+                  style={[
+                    styles.portraitUtilityText,
+                    isLight && styles.countTextLight,
+                  ]}>
+                  {t('Filter', { defaultValue: 'Filter' })}
+                </Text>
+              </Pressable>
+            </View>
+
+            <Text
+              style={[
+                styles.portraitUtilityCount,
+                isLight && styles.countTextLight,
+              ]}>
+              {`${filteredTitles.length} ${t('Game available')}`}
+            </Text>
           </View>
         )}
         <CarouselSection
@@ -3481,11 +3717,18 @@ function CloudScreen({ navigation, route }: any) {
     heroPreviewItem,
     focusedSection,
     focusedHeroAction,
+    focusedPortraitControl,
+    isPortraitFullBleed,
+    sortBy,
+    filteredTitles.length,
     starTitles,
     primary,
     isLight,
     isLandscape,
     isGamepadActive,
+    portraitSearchOpen,
+    tierBadgeMeta,
+    displayTier,
     shouldHidePlayButton,
     activeCarouselSection,
     activeCarouselIndex,
@@ -3499,9 +3742,35 @@ function CloudScreen({ navigation, route }: any) {
     t,
   ]);
 
-  const handleGridScroll = React.useCallback((e: any) => {
-    currentScrollOffsetRef.current = e.nativeEvent.contentOffset.y;
-  }, []);
+  const portraitHeaderScrimOpacity = React.useRef(new Animated.Value(0)).current;
+  const portraitScrolledPastHeroRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!isPortraitFullBleed && portraitScrolledPastHeroRef.current) {
+      portraitScrolledPastHeroRef.current = false;
+      portraitHeaderScrimOpacity.setValue(0);
+    }
+  }, [isPortraitFullBleed, portraitHeaderScrimOpacity]);
+
+  const handleGridScroll = React.useCallback(
+    (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      currentScrollOffsetRef.current = y;
+      if (isPortraitFullBleed) {
+        const threshold = Math.max(80, layout.heroHeight - 96);
+        const passed = y > threshold;
+        if (passed !== portraitScrolledPastHeroRef.current) {
+          portraitScrolledPastHeroRef.current = passed;
+          Animated.timing(portraitHeaderScrimOpacity, {
+            toValue: passed ? 1 : 0,
+            duration: 180,
+            useNativeDriver: true,
+          }).start();
+        }
+      }
+    },
+    [isPortraitFullBleed, layout.heroHeight, portraitHeaderScrimOpacity],
+  );
 
   // Grid item renderer with stabilized focus index
   const focusedGridIndex =
@@ -3649,6 +3918,10 @@ function CloudScreen({ navigation, route }: any) {
     isGamepadActive &&
     focusedSection === 'header' &&
     focusedHeaderItem === 'region';
+  const isSettingsFocused =
+    isGamepadActive &&
+    focusedSection === 'header' &&
+    focusedHeaderItem === 'settings';
   const isPlaytimeFocused =
     isGamepadActive &&
     focusedSection === 'header' &&
@@ -3693,14 +3966,43 @@ function CloudScreen({ navigation, route }: any) {
       ];
     }
 
-    if (focusedSection === 'header') {
+    if (focusedSection === 'hero') {
+      const hints: GamepadHintItem[] = [
+        {
+          button: 'A',
+          label: focusedHeroAction === 'play' ? t('Play') : t('Stars', { defaultValue: 'Favorites' }),
+        },
+      ];
+      if (!isLandscape) {
+        hints.push({ button: 'Y', label: t('Search', { defaultValue: 'Search' }) });
+      }
+      hints.push(
+        { button: 'MENU', label: t('More') },
+        { button: 'B', label: t('Back') },
+      );
+      return hints;
+    }
+
+    if (focusedSection === 'controls') {
       return [
+        { button: 'A', label: t('Select') },
+        { button: 'Y', label: t('Search', { defaultValue: 'Search' }) },
+        { button: 'B', label: t('Back') },
+      ];
+    }
+
+    if (focusedSection === 'header') {
+      const hints: GamepadHintItem[] = [
         {
           button: 'A',
           label: focusedHeaderItem === 'back' ? t('Back') : t('Select'),
         },
-        { button: 'B', label: t('Back') },
       ];
+      if (!isLandscape && isPortraitFullBleed) {
+        hints.push({ button: 'Y', label: t('Search', { defaultValue: 'Search' }) });
+      }
+      hints.push({ button: 'B', label: t('Back') });
+      return hints;
     }
 
     if (availableSections.length === 1 && availableSections[0].id === 'grid') {
@@ -3765,8 +4067,12 @@ function CloudScreen({ navigation, route }: any) {
     showFilterModal,
     showTutorial,
     showUsbWarnModal,
+    showMoreModal,
     focusedSection,
     focusedHeaderItem,
+    focusedHeroAction,
+    isLandscape,
+    isPortraitFullBleed,
     availableSections,
     focusedIndex,
     t,
@@ -3782,7 +4088,7 @@ function CloudScreen({ navigation, route }: any) {
         if (!Platform.isTV) setIsGamepadActive(false);
       }}>
       <StatusBar
-        barStyle={isLight ? 'dark-content' : 'light-content'}
+        barStyle={isLight && !isPortraitFullBleed ? 'dark-content' : 'light-content'}
         backgroundColor="transparent"
         translucent={true}
       />
@@ -3814,7 +4120,308 @@ function CloudScreen({ navigation, route }: any) {
               styles.mainContainer,
               layout.showSidebar && { paddingRight: layout.safeRight },
             ]}>
-          {/* Header row with Gamerpic, Server Region shortcut and Settings */}
+          {/* Header row: Floating minimal pills over Portrait Full-Bleed Hero, compact 1-line on Portrait Search/Category, unchanged on Landscape */}
+          {!isLandscape ? (
+            <View
+              pointerEvents="box-none"
+              style={[
+                isPortraitFullBleed
+                  ? styles.portraitFloatingHeader
+                  : [styles.portraitCompactHeader, isLight && styles.topHeaderLight],
+                {
+                  paddingLeft: PADDING_H,
+                  paddingRight: PADDING_H,
+                  paddingTop: Math.max(layout.safeTop + 6, 14),
+                },
+              ]}>
+              {isPortraitFullBleed && (
+                <Animated.View
+                  pointerEvents="none"
+                  renderToHardwareTextureAndroid={true}
+                  style={[
+                    styles.portraitScrolledScrim,
+                    { opacity: portraitHeaderScrimOpacity },
+                  ]}>
+                  <Svg width="100%" height="100%" pointerEvents="none">
+                    <Defs>
+                      <LinearGradient
+                        id="portraitHeaderTopScrim"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1">
+                        <Stop
+                          offset="0"
+                          stopColor={isLight ? '#0C0F16' : '#080A10'}
+                          stopOpacity={isLight ? '0.74' : '0.92'}
+                        />
+                        <Stop
+                          offset="0.52"
+                          stopColor={isLight ? '#0C0F16' : '#080A10'}
+                          stopOpacity={isLight ? '0.48' : '0.72'}
+                        />
+                        <Stop
+                          offset="0.80"
+                          stopColor={isLight ? '#0C0F16' : '#080A10'}
+                          stopOpacity={isLight ? '0.16' : '0.28'}
+                        />
+                        <Stop
+                          offset="1"
+                          stopColor={isLight ? '#0C0F16' : '#080A10'}
+                          stopOpacity="0"
+                        />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect
+                      width="100%"
+                      height="100%"
+                      fill="url(#portraitHeaderTopScrim)"
+                    />
+                  </Svg>
+                </Animated.View>
+              )}
+              <View style={styles.portraitHeaderRow}>
+                <Pressable
+                  focusable={true}
+                  onPress={() => {
+                    setShowPlaytimeModal(true);
+                    refreshLiveCloudPlaytime();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={gamertag || t('Profile', { defaultValue: 'Profile' })}
+                  style={({ pressed, focused }: any) => [
+                    styles.portraitProfilePill,
+                    !isPortraitFullBleed && isLight && styles.portraitPillLight,
+                    (isPlaytimeFocused || focused) && [
+                      styles.headerButtonFocused,
+                      { borderColor: isPortraitFullBleed ? '#FFFFFF' : primary },
+                    ],
+                    pressed && { opacity: 0.78 },
+                  ]}>
+                  <View
+                    style={[
+                      styles.portraitAvatarRing,
+                      {
+                        borderColor:
+                          displayTier !== 'Free' ? tierBadgeMeta.tint : primary,
+                      },
+                    ]}>
+                    {gamerpic ? (
+                      <Image
+                        source={{ uri: gamerpic }}
+                        style={styles.portraitAvatarImg}
+                      />
+                    ) : (
+                      <XboxLogo
+                        size={20}
+                        color={displayTier !== 'Free' ? tierBadgeMeta.tint : primary}
+                      />
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.portraitGamertag,
+                      !isPortraitFullBleed && isLight && styles.gamertagTextLight,
+                    ]}
+                    numberOfLines={1}>
+                    {gamertag}
+                  </Text>
+                </Pressable>
+
+                <View style={styles.headerRightActions}>
+                  <Pressable
+                    focusable={true}
+                    onPress={() => setShowRegionModal(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={currentRegionInfo.code}
+                    style={({ pressed, focused }: any) => [
+                      styles.portraitActionPill,
+                      !isPortraitFullBleed && isLight && styles.portraitPillLight,
+                      (isRegionFocused || focused) && [
+                        styles.headerButtonFocused,
+                        { borderColor: isPortraitFullBleed ? '#FFFFFF' : primary },
+                      ],
+                      pressed && { opacity: 0.78 },
+                    ]}>
+                    <Text style={styles.portraitRegionFlag}>
+                      {currentRegionInfo.flag}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.portraitRegionCode,
+                        !isPortraitFullBleed && isLight && styles.serverCodeLight,
+                      ]}>
+                      {currentRegionInfo.code}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    focusable={true}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Settings')}
+                    onPress={() => navigation.navigate('Settings')}
+                    style={({ pressed, focused }: any) => [
+                      styles.portraitIconCircle,
+                      !isPortraitFullBleed && isLight && styles.portraitPillLight,
+                      (isSettingsFocused || focused) && [
+                        styles.headerButtonFocused,
+                        { borderColor: isPortraitFullBleed ? '#FFFFFF' : primary },
+                      ],
+                      pressed && { opacity: 0.78 },
+                    ]}>
+                    <Icon
+                      source="cog-outline"
+                      size={18}
+                      color={
+                        isPortraitFullBleed
+                          ? '#FFFFFF'
+                          : isLight
+                            ? '#374151'
+                            : '#e6edf3'
+                      }
+                    />
+                  </Pressable>
+                </View>
+              </View>
+
+              {(portraitSearchOpen || keyword.length > 0) && (
+                <View style={styles.portraitSearchBarRow}>
+                  <Pressable
+                    focusable={true}
+                    onPress={handleClosePortraitSearch}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Back')}
+                    style={({ pressed, focused }: any) => [
+                      styles.portraitSearchIconBtn,
+                      isLight && styles.iconPillButtonLight,
+                      focused && [
+                        styles.pillButtonFocused,
+                        { borderColor: isLight ? primary : '#FFFFFF' },
+                      ],
+                      pressed && { opacity: 0.75 },
+                    ]}>
+                    <Icon
+                      source="arrow-left"
+                      size={18}
+                      color={isLight ? '#374151' : '#FFFFFF'}
+                    />
+                  </Pressable>
+
+                  <Pressable
+                    focusable={false}
+                    onPress={handleOpenSearch}
+                    style={[
+                      styles.searchBarButton,
+                      styles.portraitSearchInputWrap,
+                      isLight && styles.searchBarButtonLight,
+                      (isSearchFocused || isSearchInputFocused) && [
+                        styles.searchBarButtonFocused,
+                        { borderColor: primary },
+                      ],
+                    ]}>
+                    <Icon
+                      source="magnify"
+                      size={18}
+                      color={
+                        keyword || isSearchInputFocused
+                          ? primary
+                          : isLight
+                            ? '#6B7280'
+                            : '#8b949e'
+                      }
+                    />
+                    <TextInput
+                      ref={searchInputRef}
+                      value={keyword}
+                      onChangeText={handleSearchChange}
+                      onFocus={() => setIsSearchInputFocused(true)}
+                      onBlur={() => setIsSearchInputFocused(false)}
+                      onSubmitEditing={() => Keyboard.dismiss()}
+                      placeholder={t('Find games')}
+                      placeholderTextColor={isLight ? '#6B7280' : '#8b949e'}
+                      returnKeyType="search"
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      selectionColor={primary}
+                      style={[
+                        styles.searchBarInput,
+                        isLight
+                          ? styles.searchBarTextActiveLight
+                          : styles.searchBarTextActive,
+                      ]}
+                    />
+                    {keyword.length > 0 && (
+                      <Pressable
+                        onPress={handleClearSearch}
+                        accessibilityLabel={t('Clear', { defaultValue: 'Clear' })}
+                        accessibilityRole="button"
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                        <Icon
+                          source="close-circle"
+                          size={18}
+                          color={isLight ? '#6B7280' : '#8b949e'}
+                        />
+                      </Pressable>
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    focusable={true}
+                    onPress={() => setShowSortModal(true)}
+                    accessibilityLabel={sortLabel}
+                    accessibilityRole="button"
+                    style={({ pressed, focused }: any) => [
+                      styles.portraitSearchIconBtn,
+                      isLight && styles.iconPillButtonLight,
+                      sortBy !== 'relevance' && {
+                        borderColor: primary + '66',
+                        backgroundColor: primary + '1A',
+                      },
+                      (isSortFocused || focused) && [
+                        styles.pillButtonFocused,
+                        { borderColor: isLight ? primary : '#FFFFFF' },
+                      ],
+                      pressed && { opacity: 0.75 },
+                    ]}>
+                    <Icon
+                      source="sort-variant"
+                      size={18}
+                      color={
+                        sortBy !== 'relevance'
+                          ? primary
+                          : isLight
+                            ? '#374151'
+                            : '#FFFFFF'
+                      }
+                    />
+                  </Pressable>
+
+                  {filterCategory === 'all' && (
+                    <Pressable
+                      focusable={true}
+                      onPress={() => setShowFilterModal(true)}
+                      accessibilityLabel={filterLabel}
+                      accessibilityRole="button"
+                      style={({ pressed, focused }: any) => [
+                        styles.portraitSearchIconBtn,
+                        isLight && styles.iconPillButtonLight,
+                        (isFilterFocused || focused) && [
+                          styles.pillButtonFocused,
+                          { borderColor: isLight ? primary : '#FFFFFF' },
+                        ],
+                        pressed && { opacity: 0.75 },
+                      ]}>
+                      <Icon
+                        source="filter-variant"
+                        size={18}
+                        color={isLight ? '#374151' : '#FFFFFF'}
+                      />
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
+          ) : (
           <View
             style={[
               styles.topHeader,
@@ -4158,159 +4765,9 @@ function CloudScreen({ navigation, route }: any) {
               </View>
             </View>
 
-            {/* Search Bar Row - portrait only (landscape merges inline into headerMainRow) */}
-            {!isLandscape && (
-            <View
-              style={[
-                styles.searchRow,
-              ]}>
-              <Pressable
-                focusable={false}
-                onPress={handleOpenSearch}
-                style={[
-                  styles.searchBarButton,
-                  isLandscape && styles.searchBarButtonLandscape,
-                  isLight && styles.searchBarButtonLight,
-                  (isSearchFocused || isSearchInputFocused) && [
-                    styles.searchBarButtonFocused,
-                    { borderColor: primary },
-                  ],
-                ]}>
-                <Icon
-                  source="magnify"
-                  size={20}
-                  color={keyword || isSearchInputFocused ? primary : isLight ? '#6B7280' : '#8b949e'}
-                />
-                <TextInput
-                  ref={searchInputRef}
-                  value={keyword}
-                  onChangeText={handleSearchChange}
-                  onFocus={() => setIsSearchInputFocused(true)}
-                  onBlur={() => setIsSearchInputFocused(false)}
-                  onSubmitEditing={() => Keyboard.dismiss()}
-                  placeholder={t('Find games')}
-                  placeholderTextColor={isLight ? '#6B7280' : '#8b949e'}
-                  returnKeyType="search"
-                  autoCorrect={false}
-                  autoCapitalize="none"
-                  selectionColor={primary}
-                  style={[
-                    styles.searchBarInput,
-                    isLandscape && styles.searchBarTextLandscape,
-                    isLight
-                      ? styles.searchBarTextActiveLight
-                      : styles.searchBarTextActive,
-                  ]}
-                />
-                {keyword.length > 0 && (
-                  <Pressable
-                    onPress={handleClearSearch}
-                    accessibilityLabel={t('Clear', { defaultValue: 'Clear' })}
-                    accessibilityRole="button"
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                    <Icon
-                      source="close-circle"
-                      size={18}
-                      color={isLight ? '#6B7280' : '#8b949e'}
-                    />
-                  </Pressable>
-                )}
-              </Pressable>
-
-              {isLandscape && filterCategory === 'all' && (
-                <View style={styles.landscapeControlsRow}>
-                  <Pressable
-                    focusable={true}
-                    onPress={() => setShowSortModal(true)}
-                    accessibilityLabel={sortLabel}
-                    accessibilityRole="button"
-                    style={({ pressed, focused }: any) => [
-                      styles.iconPillButton,
-                      isLight && styles.iconPillButtonLight,
-                      sortBy !== 'relevance' && [
-                        styles.iconPillButtonActive,
-                        {
-                          borderColor: primary + '66',
-                          backgroundColor: primary + '1A',
-                        },
-                      ],
-                      (isSortFocused || focused) && [
-                        styles.pillButtonFocused,
-                        { borderColor: isLight ? primary : '#FFFFFF' },
-                      ],
-                      pressed &&
-                      (isLight
-                        ? styles.iconPillButtonPressedLight
-                        : styles.iconPillButtonPressed),
-                    ]}>
-                    <Icon
-                      source="sort-variant"
-                      size={18}
-                      color={
-                        sortBy !== 'relevance'
-                          ? primary
-                          : isLight
-                            ? '#374151'
-                            : '#FFFFFF'
-                      }
-                    />
-                  </Pressable>
-
-                  <Pressable
-                    focusable={true}
-                    onPress={() => setShowFilterModal(true)}
-                    accessibilityLabel={filterLabel}
-                    accessibilityRole="button"
-                    style={({ pressed, focused }: any) => [
-                      styles.iconPillButton,
-                      isLight && styles.iconPillButtonLight,
-                      filterCategory !== 'all' && [
-                        styles.iconPillButtonActive,
-                        {
-                          borderColor: primary + '66',
-                          backgroundColor: primary + '1A',
-                        },
-                      ],
-                      (isFilterFocused || focused) && [
-                        styles.pillButtonFocused,
-                        { borderColor: isLight ? primary : '#FFFFFF' },
-                      ],
-                      pressed &&
-                      (isLight
-                        ? styles.iconPillButtonPressedLight
-                        : styles.iconPillButtonPressed),
-                    ]}>
-                    <Icon
-                      source="filter-variant"
-                      size={18}
-                      color={
-                        filterCategory !== 'all'
-                          ? primary
-                          : isLight
-                            ? '#374151'
-                            : '#FFFFFF'
-                      }
-                    />
-                  </Pressable>
-
-                  <View
-                    style={[
-                      styles.countPill,
-                      isLight && styles.countPillLight,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.countText,
-                        isLight && styles.countTextLight,
-                      ]}>
-                      {`${filteredTitles.length} ${t('Game available')}`}
-                    </Text>
-                  </View>
-                </View>
-              )}
-            </View>
-            )}
+            {/* Landscape closes topHeader here */}
           </View>
+          )}
 
           {/* Filter row or Category Navigation Bar */}
           {filterCategory !== 'all' ? (
@@ -4365,7 +4822,7 @@ function CloudScreen({ navigation, route }: any) {
               <Pressable
                 focusable={true}
                 onPress={() => setShowSortModal(true)}
-                accessibilityLabel={sortLabel}
+                accessibilityLabel={t('Sort', { defaultValue: 'Sort' })}
                 accessibilityRole="button"
                 style={({ pressed, focused }: any) => [
                   styles.iconPillButton,
@@ -4400,100 +4857,7 @@ function CloudScreen({ navigation, route }: any) {
                 />
               </Pressable>
             </View>
-          ) : (
-            !isLandscape && (
-              <View
-                style={[
-                  styles.filterRow,
-                  isLargeScreen && styles.filterRowLarge,
-                ]}>
-                <Pressable
-                  focusable={true}
-                  onPress={() => setShowSortModal(true)}
-                  accessibilityLabel={sortLabel}
-                  accessibilityRole="button"
-                  style={({ pressed, focused }: any) => [
-                    styles.iconPillButton,
-                    isLight && styles.iconPillButtonLight,
-                    sortBy !== 'relevance' && [
-                      styles.iconPillButtonActive,
-                      {
-                        borderColor: primary + '66',
-                        backgroundColor: primary + '1A',
-                      },
-                    ],
-                    (isSortFocused || focused) && [
-                      styles.pillButtonFocused,
-                      { borderColor: isLight ? primary : '#FFFFFF' },
-                    ],
-                    pressed &&
-                    (isLight
-                      ? styles.iconPillButtonPressedLight
-                      : styles.iconPillButtonPressed),
-                  ]}>
-                  <Icon
-                    source="sort-variant"
-                    size={18}
-                    color={
-                      sortBy !== 'relevance'
-                        ? primary
-                        : isLight
-                          ? '#374151'
-                          : '#FFFFFF'
-                    }
-                  />
-                </Pressable>
-
-                <Pressable
-                  focusable={true}
-                  onPress={() => setShowFilterModal(true)}
-                  accessibilityLabel={filterLabel}
-                  accessibilityRole="button"
-                  style={({ pressed, focused }: any) => [
-                    styles.iconPillButton,
-                    isLight && styles.iconPillButtonLight,
-                    filterCategory !== 'all' && [
-                      styles.iconPillButtonActive,
-                      {
-                        borderColor: primary + '66',
-                        backgroundColor: primary + '1A',
-                      },
-                    ],
-                    (isFilterFocused || focused) && [
-                      styles.pillButtonFocused,
-                      { borderColor: isLight ? primary : '#FFFFFF' },
-                    ],
-                    pressed &&
-                    (isLight
-                      ? styles.iconPillButtonPressedLight
-                      : styles.iconPillButtonPressed),
-                  ]}>
-                  <Icon
-                    source="filter-variant"
-                    size={18}
-                    color={
-                      filterCategory !== 'all'
-                        ? primary
-                        : isLight
-                          ? '#374151'
-                          : '#FFFFFF'
-                    }
-                  />
-                </Pressable>
-
-                <View
-                  style={[styles.countPill, isLight && styles.countPillLight]}>
-                  <Text
-                    style={[
-                      styles.countText,
-                      isLight && styles.countTextLight,
-                    ]}>
-                    {`${filteredTitles.length} ${t('Game available')}`}
-                  </Text>
-                </View>
-              </View>
-            )
-          )}
+          ) : null}
 
           {/* Acceleration guide link */}
           {(currentLanguage === 'zh' || currentLanguage === 'zht') && (
@@ -4545,7 +4909,9 @@ function CloudScreen({ navigation, route }: any) {
                   paddingTop: filterCategory !== 'all' ? 6 : 0,
                   paddingBottom:
                     layout.showBottomNav
-                      ? 20
+                      ? layout.bottomNavHeight +
+                        layout.safeBottom +
+                        (isGamepadActive ? 36 : 24)
                       : isGamepadActive || Platform.isTV
                         ? 68
                         : Math.max(layout.safeBottom, 24),
@@ -4585,8 +4951,12 @@ function CloudScreen({ navigation, route }: any) {
               layout={layout}
               activeKey={activeNavKey}
               onSelect={handleNavSelect}
+              onSearchPress={handleTogglePortraitSearch}
+              isSearchFocused={isSearchFocused}
+              isSearchActive={portraitSearchOpen || keyword.length > 0}
               accentColor={primary}
               showNavHints={isGamepadActive || Platform.isTV}
+              footerHints={gamepadHints}
             />
           )}
         </View>
@@ -4773,15 +5143,10 @@ function CloudScreen({ navigation, route }: any) {
       />
 
       <GamepadFooterHints
-        visible={isGamepadActive || Platform.isTV}
+        visible={!layout.showBottomNav && (isGamepadActive || Platform.isTV)}
         hints={gamepadHints}
         leftOffset={
           layout.showSidebar ? layout.sidebarWidth + layout.safeLeft : 0
-        }
-        bottomOffset={
-          layout.showBottomNav
-            ? layout.bottomNavHeight + layout.safeBottom
-            : undefined
         }
       />
     </View>
@@ -5743,6 +6108,154 @@ const styles = StyleSheet.create({
   },
   tutorialStepTextLight: {
     color: '#374151',
+  },
+  portraitFloatingHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 15,
+    paddingBottom: 6,
+  },
+  portraitScrolledScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: -26,
+  },
+  portraitCompactHeader: {
+    paddingBottom: 8,
+  },
+  portraitHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  portraitProfilePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingLeft: 4,
+    paddingRight: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: '58%',
+    backgroundColor: 'rgba(10, 12, 18, 0.52)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  portraitPillLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
+  },
+  portraitAvatarRing: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#161922',
+  },
+  portraitAvatarImg: {
+    width: 25,
+    height: 25,
+    borderRadius: 12.5,
+  },
+  portraitGamertag: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  portraitActionPill: {
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(10, 12, 18, 0.52)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  portraitRegionFlag: {
+    fontSize: 13,
+  },
+  portraitRegionCode: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  portraitIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10, 12, 18, 0.52)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  portraitSearchBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  portraitSearchInputWrap: {
+    flex: 1,
+    height: 40,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+  },
+  portraitSearchIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  portraitUtilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 8,
+    zIndex: 2,
+  },
+  portraitUtilityButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  portraitUtilityPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 32,
+    paddingHorizontal: 11,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  },
+  portraitUtilityText: {
+    color: '#E5E7EB',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  portraitUtilityCount: {
+    color: '#8b949e',
+    fontSize: 11.5,
+    fontWeight: '500',
   },
 });
 
