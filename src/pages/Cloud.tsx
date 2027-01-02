@@ -2458,6 +2458,15 @@ function CloudScreen({ navigation, route }: any) {
     keyword.length === 0 &&
     !portraitSearchOpen;
 
+  const isLandscapeFullBleed =
+    isLandscape &&
+    layout.showHero &&
+    heroItems.length > 0 &&
+    filterCategory === 'all' &&
+    keyword.length === 0;
+
+  const isAnyFullBleed = isPortraitFullBleed || isLandscapeFullBleed;
+
   const isHeroVisible =
     layout.showHero &&
     heroItems.length > 0 &&
@@ -3363,11 +3372,11 @@ function CloudScreen({ navigation, route }: any) {
           <View
             style={{
               marginHorizontal: -PADDING_H,
-              marginTop: !isLandscape ? 0 : -6,
+              marginTop: 0,
               marginBottom: !isLandscape
                 ? 12
                 : layout.isTvMode
-                  ? 20
+                  ? 18
                   : layout.isCompactHeight
                     ? 10
                     : 14,
@@ -3746,18 +3755,18 @@ function CloudScreen({ navigation, route }: any) {
   const portraitScrolledPastHeroRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (!isPortraitFullBleed && portraitScrolledPastHeroRef.current) {
+    if (!isAnyFullBleed && portraitScrolledPastHeroRef.current) {
       portraitScrolledPastHeroRef.current = false;
       portraitHeaderScrimOpacity.setValue(0);
     }
-  }, [isPortraitFullBleed, portraitHeaderScrimOpacity]);
+  }, [isAnyFullBleed, portraitHeaderScrimOpacity]);
 
   const handleGridScroll = React.useCallback(
     (e: any) => {
       const y = e.nativeEvent.contentOffset.y;
       currentScrollOffsetRef.current = y;
-      if (isPortraitFullBleed) {
-        const threshold = Math.max(80, layout.heroHeight - 96);
+      if (isAnyFullBleed) {
+        const threshold = Math.max(60, layout.heroHeight - (isLandscape ? 72 : 96));
         const passed = y > threshold;
         if (passed !== portraitScrolledPastHeroRef.current) {
           portraitScrolledPastHeroRef.current = passed;
@@ -3769,7 +3778,7 @@ function CloudScreen({ navigation, route }: any) {
         }
       }
     },
-    [isPortraitFullBleed, layout.heroHeight, portraitHeaderScrimOpacity],
+    [isAnyFullBleed, isLandscape, layout.heroHeight, portraitHeaderScrimOpacity],
   );
 
   // Grid item renderer with stabilized focus index
@@ -4088,7 +4097,7 @@ function CloudScreen({ navigation, route }: any) {
         if (!Platform.isTV) setIsGamepadActive(false);
       }}>
       <StatusBar
-        barStyle={isLight && !isPortraitFullBleed ? 'dark-content' : 'light-content'}
+        barStyle={isLight && !isAnyFullBleed ? 'dark-content' : 'light-content'}
         backgroundColor="transparent"
         translucent={true}
       />
@@ -4423,20 +4432,69 @@ function CloudScreen({ navigation, route }: any) {
             </View>
           ) : (
           <View
+            pointerEvents={isLandscapeFullBleed ? 'box-none' : 'auto'}
             style={[
               styles.topHeader,
               isLargeScreen && styles.topHeaderLarge,
               isLandscape && styles.topHeaderLandscape,
-              isLight && styles.topHeaderLight,
+              isLandscapeFullBleed
+                ? styles.landscapeFloatingHeader
+                : isLight && styles.topHeaderLight,
               {
                 paddingLeft: isLandscape ? 14 : PADDING_H,
                 paddingRight: PADDING_H,
                 paddingTop: isLandscape
                   ? Math.max(layout.safeTop, 4)
                   : Math.max(layout.safeTop + 6, 14),
-                paddingBottom: isLandscape ? 4 : 10,
+                paddingBottom: isLandscape ? 6 : 10,
               },
             ]}>
+            {isLandscapeFullBleed && (
+              <Animated.View
+                pointerEvents="none"
+                renderToHardwareTextureAndroid={true}
+                style={[
+                  styles.portraitScrolledScrim,
+                  { opacity: portraitHeaderScrimOpacity },
+                ]}>
+                <Svg width="100%" height="100%" pointerEvents="none">
+                  <Defs>
+                    <LinearGradient
+                      id="landscapeHeaderTopScrim"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1">
+                      <Stop
+                        offset="0"
+                        stopColor={isLight ? '#0C0F16' : '#080A10'}
+                        stopOpacity={isLight ? '0.76' : '0.92'}
+                      />
+                      <Stop
+                        offset="0.54"
+                        stopColor={isLight ? '#0C0F16' : '#080A10'}
+                        stopOpacity={isLight ? '0.48' : '0.72'}
+                      />
+                      <Stop
+                        offset="0.82"
+                        stopColor={isLight ? '#0C0F16' : '#080A10'}
+                        stopOpacity={isLight ? '0.16' : '0.26'}
+                      />
+                      <Stop
+                        offset="1"
+                        stopColor={isLight ? '#0C0F16' : '#080A10'}
+                        stopOpacity="0"
+                      />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect
+                    width="100%"
+                    height="100%"
+                    fill="url(#landscapeHeaderTopScrim)"
+                  />
+                </Svg>
+              </Animated.View>
+            )}
             <View
               style={[
                 styles.headerMainRow,
@@ -4477,7 +4535,7 @@ function CloudScreen({ navigation, route }: any) {
                     style={[
                       styles.gamertagText,
                       isLandscape && styles.gamertagTextLandscape,
-                      isLight && styles.gamertagTextLight,
+                      isLight && !isLandscapeFullBleed && styles.gamertagTextLight,
                     ]}
                     numberOfLines={1}>
                     {gamertag}
@@ -4580,7 +4638,9 @@ function CloudScreen({ navigation, route }: any) {
                       styles.searchBarButtonLandscape,
                       styles.searchBarButtonInline,
                       styles.searchGroupContainer,
-                      isLight && styles.searchBarButtonLight,
+                      isLandscapeFullBleed
+                        ? styles.landscapeFloatingPill
+                        : isLight && styles.searchBarButtonLight,
                       (isSearchFocused || isSearchInputFocused) && [
                         styles.searchBarButtonFocused,
                         { borderColor: primary },
@@ -4708,35 +4768,40 @@ function CloudScreen({ navigation, route }: any) {
                 <Pressable
                   focusable={true}
                   onPress={() => setShowRegionModal(true)}
-                  style={({ pressed, focused }: any) => [
-                    styles.serverButton,
-                    isLandscape && styles.serverButtonLandscape,
-                    isLight && styles.serverButtonLight,
-                    (isRegionFocused || focused) && [
-                      styles.headerButtonFocused,
-                      { borderColor: isLight ? primary : '#FFFFFF' },
-                    ],
-                    pressed &&
-                    (isLight
-                      ? styles.serverButtonPressedLight
-                      : styles.serverButtonPressed),
-                  ]}>
-                  <Text style={styles.serverFlag}>
-                    {currentRegionInfo.flag}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.serverCode,
-                      isLight && styles.serverCodeLight,
+                    style={({ pressed, focused }: any) => [
+                      styles.serverButton,
+                      isLandscape && styles.serverButtonLandscape,
+                      isLandscapeFullBleed
+                        ? styles.landscapeFloatingPill
+                        : isLight && styles.serverButtonLight,
+                      (isRegionFocused || focused) && [
+                        styles.headerButtonFocused,
+                        {
+                          borderColor:
+                            isLight && !isLandscapeFullBleed ? primary : '#FFFFFF',
+                        },
+                      ],
+                      pressed &&
+                        (isLight && !isLandscapeFullBleed
+                          ? styles.serverButtonPressedLight
+                          : styles.serverButtonPressed),
                     ]}>
-                    {currentRegionInfo.code}
-                  </Text>
-                  <Icon
-                    source="chevron-down"
-                    size={14}
-                    color={isLight ? '#4B5563' : '#8b949e'}
-                  />
-                </Pressable>
+                    <Text style={styles.serverFlag}>
+                      {currentRegionInfo.flag}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.serverCode,
+                        isLight && !isLandscapeFullBleed && styles.serverCodeLight,
+                      ]}>
+                      {currentRegionInfo.code}
+                    </Text>
+                    <Icon
+                      source="chevron-down"
+                      size={14}
+                      color={isLight && !isLandscapeFullBleed ? '#4B5563' : '#C9D1D9'}
+                    />
+                  </Pressable>
                 {!isLandscape && (
                   <Pressable
                     focusable={true}
@@ -6116,6 +6181,18 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 15,
     paddingBottom: 6,
+  },
+  landscapeFloatingHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 15,
+    backgroundColor: 'transparent',
+  },
+  landscapeFloatingPill: {
+    backgroundColor: 'rgba(10, 12, 18, 0.50)',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   portraitScrolledScrim: {
     position: 'absolute',

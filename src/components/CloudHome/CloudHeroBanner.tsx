@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -309,6 +310,59 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
   const lastItemIdRef = React.useRef<string>(activeItemId);
   const reduceMotionRef = React.useRef(false);
   const contentAnim = React.useRef(new Animated.Value(1)).current;
+  const dragX = React.useRef(new Animated.Value(0)).current;
+  const swipeDirRef = React.useRef<-1 | 0 | 1>(0);
+  const safeIndexRef = React.useRef(safeIndex);
+  safeIndexRef.current = safeIndex;
+  const heroCountRef = React.useRef(heroItems.length);
+  heroCountRef.current = heroItems.length;
+  const isTvModeRef = React.useRef(isTvMode);
+  isTvModeRef.current = isTvMode;
+  const onSelectIndexRef = React.useRef(onSelectIndex);
+  onSelectIndexRef.current = onSelectIndex;
+
+  const panResponder = React.useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        !isTvModeRef.current &&
+        heroCountRef.current > 1 &&
+        Math.abs(gesture.dx) > 14 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.35,
+      onPanResponderMove: (_, gesture) => {
+        const damped = Math.max(-42, Math.min(42, gesture.dx * 0.25));
+        dragX.setValue(damped);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        Animated.timing(dragX, {
+          toValue: 0,
+          duration: 160,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
+
+        const count = heroCountRef.current;
+        if (count <= 1) {
+          return;
+        }
+        if (gesture.dx <= -45 || gesture.vx <= -0.35) {
+          swipeDirRef.current = 1;
+          onSelectIndexRef.current((safeIndexRef.current + 1) % count);
+        } else if (gesture.dx >= 45 || gesture.vx >= 0.35) {
+          swipeDirRef.current = -1;
+          onSelectIndexRef.current((safeIndexRef.current - 1 + count) % count);
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.timing(dragX, {
+          toValue: 0,
+          duration: 160,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start();
+      },
+    }),
+  ).current;
 
   const handleAspectRatio = React.useCallback((uri: string, ratio: number) => {
     if (!uri || !Number.isFinite(ratio) || ratio <= 0) {
@@ -457,7 +511,9 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       duration: 220,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start();
+    }).start(() => {
+      swipeDirRef.current = 0;
+    });
   }, [activeItemId, contentAnim]);
 
   const slot0FrameStyle = React.useMemo(
@@ -502,8 +558,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       ).slice(0, 2)
     : [];
   const starred = isStarred(activeItem);
-  const baseBg = isLight ? '#F1F3F6' : CLOUD_PALETTE.bg;
-  const portraitFadeBg = isLight ? '#F5F4FB' : '#141622';
+  const fadeBg = isLight ? '#F5F4FB' : '#141622';
 
   return (
     <View
@@ -514,12 +569,13 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         },
       ]}>
     <View
+      {...panResponder.panHandlers}
       onLayout={handleContainerLayout}
       style={[
         styles.container,
         {
           height,
-          backgroundColor: portrait ? portraitFadeBg : baseBg,
+          backgroundColor: fadeBg,
         },
       ]}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -563,29 +619,31 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
           <Defs>
             {!portrait && (
               <LinearGradient id="heroHoriz" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.94' : '0.96'} />
-                <Stop offset="0.28" stopColor={baseBg} stopOpacity={isLight ? '0.72' : '0.76'} />
-                <Stop offset="0.54" stopColor={baseBg} stopOpacity={isLight ? '0.16' : '0.24'} />
-                <Stop offset="0.86" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.04'} />
-                <Stop offset="1" stopColor={baseBg} stopOpacity={isLight ? '0.10' : '0.28'} />
+                <Stop offset="0" stopColor={fadeBg} stopOpacity={isLight ? '0.92' : '0.94'} />
+                <Stop offset="0.28" stopColor={fadeBg} stopOpacity={isLight ? '0.68' : '0.72'} />
+                <Stop offset="0.54" stopColor={fadeBg} stopOpacity={isLight ? '0.14' : '0.20'} />
+                <Stop offset="0.86" stopColor={fadeBg} stopOpacity="0" />
+                <Stop offset="1" stopColor={fadeBg} stopOpacity={isLight ? '0.08' : '0.22'} />
               </LinearGradient>
             )}
             {portrait ? (
               <LinearGradient id="heroPortraitVert" x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor="#000000" stopOpacity="0.58" />
                 <Stop offset="0.22" stopColor="#000000" stopOpacity="0.08" />
-                <Stop offset="0.38" stopColor={portraitFadeBg} stopOpacity="0" />
-                <Stop offset="0.58" stopColor={portraitFadeBg} stopOpacity={isLight ? '0.42' : '0.38'} />
-                <Stop offset="0.76" stopColor={portraitFadeBg} stopOpacity={isLight ? '0.82' : '0.78'} />
-                <Stop offset="0.90" stopColor={portraitFadeBg} stopOpacity={isLight ? '0.96' : '0.95'} />
-                <Stop offset="1" stopColor={portraitFadeBg} stopOpacity="1" />
+                <Stop offset="0.38" stopColor={fadeBg} stopOpacity="0" />
+                <Stop offset="0.58" stopColor={fadeBg} stopOpacity={isLight ? '0.42' : '0.38'} />
+                <Stop offset="0.76" stopColor={fadeBg} stopOpacity={isLight ? '0.82' : '0.78'} />
+                <Stop offset="0.90" stopColor={fadeBg} stopOpacity={isLight ? '0.96' : '0.95'} />
+                <Stop offset="1" stopColor={fadeBg} stopOpacity="1" />
               </LinearGradient>
             ) : (
               <LinearGradient id="heroVert" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={baseBg} stopOpacity={isLight ? '0.28' : '0.88'} />
-                <Stop offset="0.18" stopColor={baseBg} stopOpacity={isLight ? '0.04' : '0.16'} />
-                <Stop offset="0.64" stopColor={baseBg} stopOpacity={isLight ? '0.02' : '0.06'} />
-                <Stop offset="1" stopColor={baseBg} stopOpacity="1" />
+                <Stop offset="0" stopColor="#000000" stopOpacity="0.62" />
+                <Stop offset="0.24" stopColor="#000000" stopOpacity="0.14" />
+                <Stop offset="0.42" stopColor={fadeBg} stopOpacity="0" />
+                <Stop offset="0.68" stopColor={fadeBg} stopOpacity={isLight ? '0.44' : '0.42'} />
+                <Stop offset="0.88" stopColor={fadeBg} stopOpacity={isLight ? '0.88' : '0.86'} />
+                <Stop offset="1" stopColor={fadeBg} stopOpacity="1" />
               </LinearGradient>
             )}
           </Defs>
@@ -616,9 +674,18 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
               opacity: contentAnim,
               transform: [
                 {
+                  translateX: Animated.add(
+                    dragX,
+                    contentAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [swipeDirRef.current * 14, 0],
+                    }),
+                  ),
+                },
+                {
                   translateY: contentAnim.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [6, 0],
+                    outputRange: [swipeDirRef.current === 0 ? 6 : 0, 0],
                   }),
                 },
               ],
@@ -781,7 +848,11 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             </View>
 
             {portrait && heroItems.length > 1 && (
-              <View style={styles.dotsRowPortrait}>
+              <View
+                style={[
+                  styles.dotsPillTrack,
+                  isLight && styles.dotsPillTrackLight,
+                ]}>
                 {heroItems.map((item, idx) => {
                   const isActiveDot = idx === activeDotIndex;
                   const key =
@@ -789,7 +860,10 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
                   return (
                     <Pressable
                       key={String(key)}
-                      onPress={() => onSelectIndex(idx)}
+                      onPress={() => {
+                        swipeDirRef.current = idx > safeIndex ? 1 : -1;
+                        onSelectIndex(idx);
+                      }}
                       hitSlop={{top: 10, bottom: 10, left: 6, right: 6}}
                       style={[
                         styles.dot,
@@ -808,7 +882,12 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         </Animated.View>
 
         {!portrait && heroItems.length > 1 && (
-          <View style={styles.dotsRow}>
+          <View
+            style={[
+              styles.dotsPillTrack,
+              styles.dotsPillTrackLandscape,
+              isLight && styles.dotsPillTrackLight,
+            ]}>
             {heroItems.map((item, idx) => {
               const isActiveDot = idx === activeDotIndex;
               const key =
@@ -816,7 +895,10 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
               return (
                 <Pressable
                   key={String(key)}
-                  onPress={() => onSelectIndex(idx)}
+                  onPress={() => {
+                    swipeDirRef.current = idx > safeIndex ? 1 : -1;
+                    onSelectIndex(idx);
+                  }}
                   hitSlop={{top: 10, bottom: 10, left: 6, right: 6}}
                   style={[
                     styles.dot,
@@ -833,23 +915,21 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         )}
       </View>
     </View>
-      {portrait && (
-        <View
-          pointerEvents="none"
-          renderToHardwareTextureAndroid={true}
-          style={styles.portraitBottomFeather}>
-          <Svg width="100%" height="100%" pointerEvents="none">
-            <Defs>
-              <LinearGradient id="heroPortraitFeather" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={portraitFadeBg} stopOpacity="1" />
-                <Stop offset="0.45" stopColor={portraitFadeBg} stopOpacity="0.45" />
-                <Stop offset="1" stopColor={portraitFadeBg} stopOpacity="0" />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#heroPortraitFeather)" />
-          </Svg>
-        </View>
-      )}
+      <View
+        pointerEvents="none"
+        renderToHardwareTextureAndroid={true}
+        style={styles.portraitBottomFeather}>
+        <Svg width="100%" height="100%" pointerEvents="none">
+          <Defs>
+            <LinearGradient id="heroBottomFeather" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={fadeBg} stopOpacity="1" />
+              <Stop offset="0.45" stopColor={fadeBg} stopOpacity="0.45" />
+              <Stop offset="1" stopColor={fadeBg} stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#heroBottomFeather)" />
+        </Svg>
+      </View>
     </View>
   );
 };
@@ -1115,34 +1195,41 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     transform: [{scale: 1.02}],
   },
-  dotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingBottom: 6,
-  },
-  dotsRowPortrait: {
+  dotsPillTrack: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(10, 12, 18, 0.52)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  dotsPillTrackLandscape: {
+    marginBottom: 4,
+  },
+  dotsPillTrackLight: {
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    borderColor: 'rgba(17, 24, 39, 0.12)',
   },
   dot: {
-    height: 6,
-    borderRadius: 3,
+    height: 5,
+    borderRadius: 2.5,
   },
   dotActive: {
-    width: 22,
+    width: 20,
   },
   dotActivePortrait: {
     width: 18,
   },
   dotInactive: {
-    width: 7,
-    backgroundColor: 'rgba(255, 255, 255, 0.30)',
+    width: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.36)',
   },
   dotInactiveLight: {
-    width: 7,
-    backgroundColor: 'rgba(17, 24, 39, 0.26)',
+    width: 5,
+    backgroundColor: 'rgba(17, 24, 39, 0.28)',
   },
   pressed: {
     opacity: 0.82,

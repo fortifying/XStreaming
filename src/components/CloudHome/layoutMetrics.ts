@@ -123,10 +123,10 @@ export function computeCloudLayout(
     ? mode === 'portrait'
       ? clamp(Math.round(safeH * 0.44), 310, 410)
       : mode === 'tv'
-      ? clamp(Math.round(safeH * 0.48), 290, 460)
+      ? clamp(Math.round(safeH * 0.52), 310, 480)
       : mode === 'landscape-compact'
-      ? clamp(Math.round(safeH * 0.42), 128, 178)
-      : clamp(Math.round(safeH * 0.44), 250, 420)
+      ? clamp(Math.round(safeH * 0.54), 192, 232)
+      : clamp(Math.round(safeH * 0.48), 280, 440)
     : 0;
 
   const cardVariant: 'poster' | 'landscape' = isLandscape
