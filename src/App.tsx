@@ -203,6 +203,40 @@ const settingsTransitionSpec = {
   },
 };
 
+const forTitleDetailSlide = ({current, inverted, layouts: {screen}}: any) => ({
+  cardStyle: {
+    transform: [
+      {
+        translateX: Animated.multiply(
+          current.progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [screen.width, 0],
+            extrapolate: 'clamp',
+          }),
+          inverted,
+        ),
+      },
+    ],
+  },
+});
+
+const titleDetailTransitionSpec = {
+  open: {
+    animation: 'timing' as const,
+    config: {
+      duration: 200,
+      easing: Easing.bezier(0.2, 0, 0, 1),
+    },
+  },
+  close: {
+    animation: 'timing' as const,
+    config: {
+      duration: 170,
+      easing: Easing.bezier(0.4, 0, 1, 1),
+    },
+  },
+};
+
 const forTransparentFadeSlide = ({current, next}: any) => {
   const progress = Animated.add(
     current.progress.interpolate({
@@ -775,6 +809,14 @@ function App() {
                 <RootStack.Screen
                   name="TitleDetail"
                   component={TitleDetailBackgroundScreen}
+                  options={{
+                    headerShown: false,
+                    presentation: 'card',
+                    cardOverlayEnabled: false,
+                    cardStyleInterpolator: forTitleDetailSlide,
+                    transitionSpec: titleDetailTransitionSpec,
+                    gestureEnabled: false,
+                  }}
                 />
                 <RootStack.Screen
                   name="AchivementDetail"

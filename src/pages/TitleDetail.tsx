@@ -6,6 +6,7 @@ import {
   Animated,
   BackHandler,
   Image,
+  InteractionManager,
   NativeModules,
   Platform,
   Pressable,
@@ -43,11 +44,13 @@ import {
   StoreEnrichedMedia,
   extractTitleMedia,
   fetchStoreMedia,
+  getCachedStoreMedia,
   normalizeImageUrl,
+  withStoreImageWidth,
 } from '../components/TitleDetail/titleDetailMedia';
 import WebApi from '../web';
 import {getSettings} from '../store/settingStore';
-import {getXcloudData, saveXcloudData} from '../store/xcloudStore';
+import {getStarTitles, saveStarTitles} from '../store/xcloudStore';
 import {
   findTitleByProductId,
   getTitleProductId,
@@ -265,10 +268,26 @@ function TitleDetail({navigation, route}: any) {
   const authentication = useSelector((state: any) => state.authentication);
   const webToken = useSelector((state: any) => state.webToken);
 
-  const [titleItem, setTitleItem] = React.useState<any>(null);
-  const [settings, setSettings] = React.useState<any>({});
-  const [starTitles, setStarTitles] = React.useState<any>([]);
-  const [shortcutLoadFailed, setShortcutLoadFailed] = React.useState(false);
+  const initialTitleItem = React.useMemo(() => {
+    if (route.params?.titleItem) {
+      return route.params.titleItem;
+    }
+    if (route.params?.productId) {
+      return findTitleByProductId(route.params.productId) || null;
+    }
+    return null;
+  }, [route.params?.titleItem, route.params?.productId]);
+
+  const [titleItem, setTitleItem] = React.useState<any>(() => initialTitleItem);
+  const [settings, setSettings] = React.useState<any>(() => getSettings());
+  const [starTitles, setStarTitles] = React.useState<any>(() =>
+    Array.isArray(route.params?.starTitles)
+      ? route.params.starTitles
+      : getStarTitles(),
+  );
+  const [shortcutLoadFailed, setShortcutLoadFailed] = React.useState<boolean>(
+    () => Boolean(!initialTitleItem && route.params?.productId),
+  );
   const [playtimeMinutes, setPlaytimeMinutes] = React.useState<number | null>(
     null,
   );
@@ -279,8 +298,22 @@ function TitleDetail({navigation, route}: any) {
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const [publisherLogoFailed, setPublisherLogoFailed] = React.useState(false);
   const [storeMedia, setStoreMedia] = React.useState<StoreEnrichedMedia | null>(
-    null,
+    () => getCachedStoreMedia(getTitleProductId(initialTitleItem)),
   );
+  const [showHeavyMedia, setShowHeavyMedia] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (active) {
+        setShowHeavyMedia(true);
+      }
+    });
+    return () => {
+      active = false;
+      task.cancel();
+    };
+  }, []);
 
   const [showUsbWarnModal, setShowUsbWarnShowModal] = React.useState(false);
   const [focusedBtn, setFocusedBtn] = React.useState<
@@ -302,7 +335,7 @@ function TitleDetail({navigation, route}: any) {
   const storeWebViewRef = React.useRef<any>(null);
   const lastStoreBackRef = React.useRef(0);
 
-  const fadeAnim = React.useRef(new Animated.Value(0)).current;
+  const fadeAnim = React.useRef(new Animated.Value(1)).current;
   const starScaleAnim = React.useRef(new Animated.Value(1)).current;
 
   const isScreenFocused = useIsFocused();
@@ -330,26 +363,11 @@ function TitleDetail({navigation, route}: any) {
   }, []);
 
   React.useEffect(() => {
-    navigation.setOptions({
-      headerShown: false,
-    });
-  }, [navigation]);
-
-  React.useEffect(() => {
     if (!titleItem) {
       return;
     }
-    if (reduceMotion) {
-      fadeAnim.setValue(1);
-      return;
-    }
-    fadeAnim.setValue(0);
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 220,
-      useNativeDriver: true,
-    }).start();
-  }, [titleItem, reduceMotion, fadeAnim]);
+    fadeAnim.setValue(1);
+  }, [titleItem, fadeAnim]);
 
   React.useEffect(() => {
     let isMounted = true;
@@ -358,8 +376,15 @@ function TitleDetail({navigation, route}: any) {
       titleItem?.xboxTitleId ||
       titleItem?.details?.xboxTitleId ||
       storeMedia?.xboxTitleId;
-    if (webToken?.data?.Token && xboxTitleId) {
+    if (!webToken?.data?.Token || !xboxTitleId) {
       setPlaytimeMinutes(null);
+      return;
+    }
+    setPlaytimeMinutes(null);
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      if (!isMounted) {
+        return;
+      }
       try {
         const webApi = new WebApi(webToken);
         webApi
@@ -371,23 +396,21 @@ function TitleDetail({navigation, route}: any) {
           })
           .catch(() => {});
       } catch {}
-    } else {
-      setPlaytimeMinutes(null);
-    }
+    });
     return () => {
       isMounted = false;
+      interactionTask.cancel();
     };
   }, [webToken, titleItem, storeMedia?.xboxTitleId]);
 
+  const initializedTitleRef = React.useRef<any>(initialTitleItem);
   React.useEffect(() => {
-    log.info('TitleDetail titleItem:', route.params?.titleItem);
-    let nextTitleItem = route.params?.titleItem;
-    if (!nextTitleItem && route.params?.productId) {
-      nextTitleItem = findTitleByProductId(route.params.productId);
+    if (initializedTitleRef.current === initialTitleItem) {
+      return;
     }
-
-    if (nextTitleItem) {
-      setTitleItem(nextTitleItem);
+    initializedTitleRef.current = initialTitleItem;
+    if (initialTitleItem) {
+      setTitleItem(initialTitleItem);
       setShortcutLoadFailed(false);
     } else if (route.params?.productId) {
       setTitleItem(null);
@@ -398,19 +421,13 @@ function TitleDetail({navigation, route}: any) {
     setFocusedBtn('start');
     setFocusedScreenshotIdx(0);
     setOpenScreenshotReq(null);
-
-    const _settings = getSettings();
-    setSettings(_settings);
-
-    const cacheData = getXcloudData();
-    if (cacheData) {
-      setStarTitles(cacheData.starTitles || []);
-    }
-
-    navigation.setOptions({
-      title: nextTitleItem?.ProductTitle || '',
-    });
-  }, [route.params?.titleItem, route.params?.productId, navigation]);
+    setSettings(getSettings());
+    setStarTitles(
+      Array.isArray(route.params?.starTitles)
+        ? route.params.starTitles
+        : getStarTitles(),
+    );
+  }, [initialTitleItem, route.params?.productId, route.params?.starTitles]);
 
   const baseMedia = React.useMemo(
     () => extractTitleMedia(titleItem),
@@ -419,12 +436,18 @@ function TitleDetail({navigation, route}: any) {
 
   React.useEffect(() => {
     let cancelled = false;
-    setStoreMedia(null);
     setPublisherLogoFailed(false);
     const productId = getTitleProductId(titleItem);
     if (!productId) {
+      setStoreMedia(null);
       return;
     }
+    const cached = getCachedStoreMedia(productId);
+    if (cached) {
+      setStoreMedia(cached);
+      return;
+    }
+    setStoreMedia(null);
     fetchStoreMedia(productId).then(fetched => {
       if (!cancelled && fetched) {
         setStoreMedia(fetched);
@@ -436,7 +459,11 @@ function TitleDetail({navigation, route}: any) {
   }, [titleItem]);
 
   const posterUrl = baseMedia.posterUrl;
-  const heroUrl = storeMedia?.heroUrl || baseMedia.heroUrl || posterUrl;
+  const heroUrl = baseMedia.heroUrl || storeMedia?.heroUrl || posterUrl;
+  const backdropUrl = React.useMemo(
+    () => withStoreImageWidth(heroUrl, 360, 65) || heroUrl,
+    [heroUrl],
+  );
   const screenshots =
     baseMedia.screenshots.length > 0
       ? baseMedia.screenshots
@@ -869,7 +896,6 @@ function TitleDetail({navigation, route}: any) {
     if (!titleItem) {
       return;
     }
-    const cacheData = getXcloudData();
     const targetId = titleItem.XCloudTitleId || titleItem.titleId;
     if (!targetId) {
       return;
@@ -885,10 +911,7 @@ function TitleDetail({navigation, route}: any) {
       payload: newStarTitles,
     });
 
-    if (cacheData) {
-      cacheData.starTitles = newStarTitles;
-      saveXcloudData(cacheData);
-    }
+    saveStarTitles(newStarTitles);
 
     if (!reduceMotion) {
       starScaleAnim.setValue(0.85);
@@ -1652,17 +1675,19 @@ function TitleDetail({navigation, route}: any) {
         onLayout={e => {
           screenshotsOffsetRef.current = e.nativeEvent.layout.y;
         }}>
-        <ScreenshotGallery
-          screenshots={screenshots}
-          compact={isCompactHeight}
-          isLandscape={true}
-          focusedIndex={
-            gamepadFocusVisible && focusedBtn === 'screenshots'
-              ? focusedScreenshotIdx
-              : null
-          }
-          openIndexRequest={openScreenshotReq}
-        />
+        {showHeavyMedia && (
+          <ScreenshotGallery
+            screenshots={screenshots}
+            compact={isCompactHeight}
+            isLandscape={true}
+            focusedIndex={
+              gamepadFocusVisible && focusedBtn === 'screenshots'
+                ? focusedScreenshotIdx
+                : null
+            }
+            openIndexRequest={openScreenshotReq}
+          />
+        )}
       </View>
 
       {renderGameDetailsCard()}
@@ -1785,16 +1810,18 @@ function TitleDetail({navigation, route}: any) {
           onLayout={e => {
             screenshotsOffsetRef.current = e.nativeEvent.layout.y;
           }}>
-          <ScreenshotGallery
-            screenshots={screenshots}
-            isLandscape={false}
-            focusedIndex={
-              gamepadFocusVisible && focusedBtn === 'screenshots'
-                ? focusedScreenshotIdx
-                : null
-            }
-            openIndexRequest={openScreenshotReq}
-          />
+          {showHeavyMedia && (
+            <ScreenshotGallery
+              screenshots={screenshots}
+              isLandscape={false}
+              focusedIndex={
+                gamepadFocusVisible && focusedBtn === 'screenshots'
+                  ? focusedScreenshotIdx
+                  : null
+              }
+              openIndexRequest={openScreenshotReq}
+            />
+          )}
         </View>
 
         {renderGameDetailsCard()}
@@ -1810,18 +1837,22 @@ function TitleDetail({navigation, route}: any) {
         translucent={true}
       />
 
-      {heroUrl && (
+      {showHeavyMedia && backdropUrl && (
         <View style={styles.backdropWrap} pointerEvents="none">
           <Image
-            source={{uri: heroUrl, cache: 'force-cache'}}
+            source={{uri: backdropUrl, cache: 'force-cache'}}
             resizeMode="cover"
             resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
             fadeDuration={0}
             blurRadius={
-              Platform.isTV ? 4 : Platform.OS === 'android' ? 10 : 22
+              Platform.isTV ? 4 : Platform.OS === 'android' ? 4 : 18
             }
             style={[styles.backdropImage, {opacity: ui.backdropOpacity}]}
           />
+          <View
+            pointerEvents="none"
+            renderToHardwareTextureAndroid={true}
+            style={StyleSheet.absoluteFill}>
           <Svg
             key={`${isLandscape ? 'scrim_l' : 'scrim_p'}_${isLight ? 'lt' : 'dk'}`}
             width="100%"
@@ -1845,6 +1876,7 @@ function TitleDetail({navigation, route}: any) {
               fill="url(#heroScrimV)"
             />
           </Svg>
+          </View>
         </View>
       )}
 

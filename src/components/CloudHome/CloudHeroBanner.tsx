@@ -558,7 +558,13 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
       ).slice(0, 2)
     : [];
   const starred = isStarred(activeItem);
-  const fadeBg = isLight ? '#F5F4FB' : '#141622';
+  const fadeBg = isTvMode
+    ? isLight
+      ? '#FCFBFF'
+      : '#10121B'
+    : isLight
+    ? '#F5F4FB'
+    : '#141622';
 
   return (
     <View
@@ -569,7 +575,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         },
       ]}>
     <View
-      {...panResponder.panHandlers}
+      {...(isTvMode ? {} : panResponder.panHandlers)}
       onLayout={handleContainerLayout}
       style={[
         styles.container,
@@ -672,23 +678,32 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
             portrait && styles.textBlockPortrait,
             {
               opacity: contentAnim,
-              transform: [
-                {
-                  translateX: Animated.add(
-                    dragX,
-                    contentAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [swipeDirRef.current * 14, 0],
-                    }),
-                  ),
-                },
-                {
-                  translateY: contentAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [swipeDirRef.current === 0 ? 6 : 0, 0],
-                  }),
-                },
-              ],
+              transform: isTvMode
+                ? [
+                    {
+                      translateY: contentAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [6, 0],
+                      }),
+                    },
+                  ]
+                : [
+                    {
+                      translateX: Animated.add(
+                        dragX,
+                        contentAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [swipeDirRef.current * 14, 0],
+                        }),
+                      ),
+                    },
+                    {
+                      translateY: contentAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [swipeDirRef.current === 0 ? 6 : 0, 0],
+                      }),
+                    },
+                  ],
             },
           ]}>
           <Pressable onPress={() => onOpenDetail(activeItem)}>
@@ -826,15 +841,7 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
                   pressed && styles.pressed,
                 ]}>
                 <Icon
-                  source={
-                    portrait
-                      ? starred
-                        ? 'bookmark'
-                        : 'bookmark-outline'
-                      : starred
-                      ? 'heart'
-                      : 'heart-outline'
-                  }
+                  source={starred ? 'bookmark' : 'bookmark-outline'}
                   size={isTvMode ? 22 : portrait ? 19 : compact ? 16 : 20}
                   color={
                     starred
@@ -915,21 +922,23 @@ const CloudHeroBanner: React.FC<CloudHeroBannerProps> = ({
         )}
       </View>
     </View>
-      <View
-        pointerEvents="none"
-        renderToHardwareTextureAndroid={true}
-        style={styles.portraitBottomFeather}>
-        <Svg width="100%" height="100%" pointerEvents="none">
-          <Defs>
-            <LinearGradient id="heroBottomFeather" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={fadeBg} stopOpacity="1" />
-              <Stop offset="0.45" stopColor={fadeBg} stopOpacity="0.45" />
-              <Stop offset="1" stopColor={fadeBg} stopOpacity="0" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#heroBottomFeather)" />
-        </Svg>
-      </View>
+      {!isTvMode && (
+        <View
+          pointerEvents="none"
+          renderToHardwareTextureAndroid={true}
+          style={styles.portraitBottomFeather}>
+          <Svg width="100%" height="100%" pointerEvents="none">
+            <Defs>
+              <LinearGradient id="heroBottomFeather" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={fadeBg} stopOpacity="1" />
+                <Stop offset="0.45" stopColor={fadeBg} stopOpacity="0.45" />
+                <Stop offset="1" stopColor={fadeBg} stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#heroBottomFeather)" />
+          </Svg>
+        </View>
+      )}
     </View>
   );
 };

@@ -3,6 +3,11 @@ import {debugFactory} from '../utils/debug';
 const log = debugFactory('xcloudStore');
 
 const STORE_KEY = 'user.xcloud';
+const STARS_KEY = 'user.xcloud.stars';
+
+let memoryCache: any = null;
+let memoryLoaded = false;
+let starTitlesMemory: string[] | null = null;
 
 // Sample
 // const data = {
@@ -13,6 +18,39 @@ const STORE_KEY = 'user.xcloud';
 //   starTitles: [],
 //   cacheTime: 1755052925902
 // };
+
+export const saveStarTitles = (starTitles: string[]) => {
+  const safeStars = Array.isArray(starTitles) ? starTitles : [];
+  starTitlesMemory = safeStars;
+  if (memoryCache) {
+    memoryCache.starTitles = safeStars;
+  }
+  try {
+    storage.set(STARS_KEY, JSON.stringify(safeStars));
+  } catch (e) {
+    log.info('saveStarTitles error:', e);
+  }
+};
+
+export const getStarTitles = (): string[] => {
+  if (starTitlesMemory !== null) {
+    return starTitlesMemory;
+  }
+  const rawStars = storage.getString(STARS_KEY);
+  if (rawStars) {
+    try {
+      const parsed = JSON.parse(rawStars);
+      if (Array.isArray(parsed)) {
+        starTitlesMemory = parsed;
+        return parsed;
+      }
+    } catch {}
+  }
+  const fallback = getXcloudData()?.starTitles;
+  const resolved = Array.isArray(fallback) ? fallback : [];
+  starTitlesMemory = resolved;
+  return resolved;
+};
 
 export const saveXcloudData = (data: any, userKey?: string) => {
   log.info('saveXcloudData');
@@ -27,6 +65,14 @@ export const saveXcloudData = (data: any, userKey?: string) => {
   if (toSave.titleMap) {
     delete toSave.titleMap;
   }
+  if (Array.isArray(toSave.starTitles)) {
+    starTitlesMemory = toSave.starTitles;
+    try {
+      storage.set(STARS_KEY, JSON.stringify(toSave.starTitles));
+    } catch {}
+  }
+  memoryCache = toSave;
+  memoryLoaded = true;
   try {
     storage.set(STORE_KEY, JSON.stringify(toSave));
   } catch (e) {
@@ -35,25 +81,48 @@ export const saveXcloudData = (data: any, userKey?: string) => {
 };
 
 export const getXcloudData = (userKey?: string): any => {
-  let data = storage.getString(STORE_KEY);
-  if (!data) {
-    return null;
-  }
-  try {
-    const _data = JSON.parse(data) as any;
-    if (userKey && _data.userKey && _data.userKey !== userKey) {
-      return null;
+  if (!memoryLoaded) {
+    const data = storage.getString(STORE_KEY);
+    memoryLoaded = true;
+    if (data) {
+      try {
+        memoryCache = JSON.parse(data) as any;
+      } catch {
+        memoryCache = null;
+      }
     }
-    return _data;
-  } catch {
+  }
+  if (!memoryCache) {
     return null;
   }
+  if (userKey && memoryCache.userKey && memoryCache.userKey !== userKey) {
+    return null;
+  }
+  if (starTitlesMemory !== null) {
+    memoryCache.starTitles = starTitlesMemory;
+  } else {
+    const rawStars = storage.getString(STARS_KEY);
+    if (rawStars) {
+      try {
+        const parsed = JSON.parse(rawStars);
+        if (Array.isArray(parsed)) {
+          starTitlesMemory = parsed;
+          memoryCache.starTitles = parsed;
+        }
+      } catch {}
+    }
+  }
+  return memoryCache;
 };
 
 export const clearXcloudData = () => {
-  const starTitles = getXcloudData()?.starTitles || [];
+  const starTitles = getStarTitles();
+  memoryCache = {starTitles};
+  memoryLoaded = true;
+  starTitlesMemory = starTitles;
   storage.set(STORE_KEY, JSON.stringify({starTitles}));
   try {
+    storage.set(STARS_KEY, JSON.stringify(starTitles));
     storage.delete('user.account_tier');
     storage.delete('user.account_tier_owner');
   } catch {}

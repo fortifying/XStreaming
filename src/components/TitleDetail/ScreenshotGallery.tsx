@@ -18,6 +18,7 @@ import {
   useGamepadNavigation,
 } from '../../utils/useGamepadNavigation';
 import GamepadFooterHints, {GamepadHintItem} from '../GamepadFooterHints';
+import {withStoreImageWidth} from './titleDetailMedia';
 
 interface ScreenshotGalleryProps {
   screenshots: string[];
@@ -195,9 +196,13 @@ const ScreenshotGallery: React.FC<ScreenshotGalleryProps> = ({
               pressed && styles.thumbPressed,
             ]}>
             <Image
-              source={{uri: item, cache: 'force-cache'}}
+              source={{
+                uri: withStoreImageWidth(item, 480, 75) || item,
+                cache: 'force-cache',
+              }}
               resizeMode="cover"
               resizeMethod={Platform.OS === 'android' ? 'resize' : 'auto'}
+              fadeDuration={0}
               style={styles.thumbImage}
             />
           </Pressable>

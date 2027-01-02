@@ -718,13 +718,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    gap: 12,
+    paddingHorizontal: 8,
     marginTop: 7,
   },
   microHintItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
+    minWidth: 0,
   },
   microHintKeycap: {
     minWidth: 15,
@@ -751,6 +754,7 @@ const styles = StyleSheet.create({
     color: 'rgba(229, 231, 235, 0.72)',
     fontSize: 10,
     fontWeight: '500',
+    flexShrink: 1,
   },
   microHintLabelLight: {
     color: '#4B5563',

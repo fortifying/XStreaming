@@ -25,6 +25,15 @@ export interface StoreEnrichedMedia {
 
 const storeMediaCache = new Map<string, StoreEnrichedMedia>();
 
+export const getCachedStoreMedia = (
+  productId?: string | null,
+): StoreEnrichedMedia | null => {
+  if (!productId || typeof productId !== 'string') {
+    return null;
+  }
+  return storeMediaCache.get(productId.trim()) || null;
+};
+
 const PUBLISHER_DOMAINS: Array<[string, string]> = [
   ['xbox', 'xbox.com'],
   ['microsoft', 'xbox.com'],
@@ -115,6 +124,27 @@ export const normalizeImageUrl = (raw: any): string | null => {
     return trimmed;
   }
   return trimmed.startsWith('//') ? `https:${trimmed}` : `https://${trimmed}`;
+};
+
+export const withStoreImageWidth = (
+  url: string | null | undefined,
+  width: number,
+  quality = 75,
+): string | null => {
+  if (!url) {
+    return null;
+  }
+  if (
+    !url.includes('store-images.s-microsoft.com') &&
+    !url.includes('images-eds-ssl.xboxlive.com')
+  ) {
+    return url;
+  }
+  if (/[?&]w=\d+/i.test(url)) {
+    return url;
+  }
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}w=${width}&q=${quality}`;
 };
 
 const formatReleaseDate = (raw: any): string | null => {

@@ -17,6 +17,7 @@ import {
   AppState,
   TextInput,
   Keyboard,
+  InteractionManager,
 } from 'react-native';
 import {
   Text,
@@ -89,6 +90,7 @@ import {
 import { fetchRealCloudPlaytime } from '../xCloud/cloudPlaytime';
 import {
   getXcloudData,
+  saveStarTitles,
   saveXcloudData,
   isxCloudDataValid,
 } from '../store/xcloudStore';
@@ -1212,13 +1214,21 @@ function CloudScreen({ navigation, route }: any) {
       return;
     }
     lastOrientationRef.current = isLandscape;
-    // Defer off-screen carousels briefly across orientation switches so
-    // visible hero + top rows settle and decode cleanly without a 40+ image burst.
+    // Defer off-screen carousels until orientation + immersive-mode transitions settle
+    // so visible hero + top row render smoothly without a 40+ image decode burst.
     setShowDeferredCarousels(false);
-    const timer = setTimeout(() => {
-      setShowDeferredCarousels(true);
-    }, 180);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(() => {
+        setShowDeferredCarousels(true);
+      }, 320);
+    });
+    return () => {
+      interactionTask.cancel();
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
   }, [isLandscape]);
 
   const PADDING_H = layout.paddingH;
@@ -1762,9 +1772,10 @@ function CloudScreen({ navigation, route }: any) {
       navigation.navigate('TitleDetail', {
         titleItem,
         accountTier: displayTier,
+        starTitles,
       });
     },
-    [navigation, displayTier],
+    [navigation, displayTier, starTitles],
   );
 
   const [portraitSearchOpen, setPortraitSearchOpen] = React.useState(false);
@@ -1823,17 +1834,12 @@ function CloudScreen({ navigation, route }: any) {
     const targetId = titleItem.XCloudTitleId || titleItem.titleId;
     if (!targetId) return;
 
-    const cacheData = getXcloudData();
     const newStarTitles = starTitles.includes(targetId)
       ? starTitles.filter((id: string) => id !== targetId)
       : [...starTitles, targetId];
 
     dispatch({ type: 'SET_STARS', payload: newStarTitles });
-
-    if (cacheData) {
-      cacheData.starTitles = newStarTitles;
-      saveXcloudData(cacheData);
-    }
+    saveStarTitles(newStarTitles);
   };
 
   // Select server region
@@ -2044,16 +2050,35 @@ function CloudScreen({ navigation, route }: any) {
   ]);
 
   React.useEffect(() => {
-    if (isScreenFocused) {
-      const quotaKey =
-        userKey ||
-        (gamertag && gamertag !== 'Xbox Gamer' ? gamertag : undefined);
+    if (!isScreenFocused) {
+      return;
+    }
+    const quotaKey =
+      userKey ||
+      (gamertag && gamertag !== 'Xbox Gamer' ? gamertag : undefined);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
       const cached = getServerCloudPlaytimeSnapshot(quotaKey);
       if (cached) {
-        setCloudPlaytimeSnapshot(cached);
+        setCloudPlaytimeSnapshot(prev =>
+          prev &&
+          prev.status === cached.status &&
+          prev.totalRemainingSeconds === cached.totalRemainingSeconds &&
+          prev.tier === cached.tier
+            ? prev
+            : cached,
+        );
       }
-      refreshLiveCloudPlaytime();
-    }
+      timer = setTimeout(() => {
+        refreshLiveCloudPlaytime();
+      }, 400);
+    });
+    return () => {
+      interactionTask.cancel();
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
   }, [isScreenFocused, gamertag, userKey, refreshLiveCloudPlaytime]);
 
   const tierBadgeMeta = React.useMemo(() => {
@@ -2460,6 +2485,7 @@ function CloudScreen({ navigation, route }: any) {
 
   const isLandscapeFullBleed =
     isLandscape &&
+    !layout.isTvMode &&
     layout.showHero &&
     heroItems.length > 0 &&
     filterCategory === 'all' &&
@@ -2532,7 +2558,11 @@ function CloudScreen({ navigation, route }: any) {
   const lastFocusedIndexBySectionRef = React.useRef<Record<string, number>>({});
 
   React.useEffect(() => {
-    if (focusedSection !== 'header' && focusedSection !== 'hero') {
+    if (
+      focusedSection !== 'header' &&
+      focusedSection !== 'hero' &&
+      focusedSection !== 'controls'
+    ) {
       lastFocusedIndexBySectionRef.current[focusedSection] = focusedIndex;
     }
   }, [focusedSection, focusedIndex]);
@@ -2614,14 +2644,17 @@ function CloudScreen({ navigation, route }: any) {
       else if (focusedHeaderItem === 'sort') {
         if (hasPortraitSearchBar) setFocusedHeaderItem('search');
         else if (filterCategory !== 'all') setFocusedHeaderItem('back');
+      } else if (focusedHeaderItem === 'search' && hasPortraitSearchBar) {
+        setFocusedHeaderItem('back');
       }
     } else if (direction === 'right') {
       if (focusedHeaderItem === 'playtime') setFocusedHeaderItem('region');
       else if (focusedHeaderItem === 'region') setFocusedHeaderItem('settings');
-      else if (focusedHeaderItem === 'search') setFocusedHeaderItem('sort');
+      else if (focusedHeaderItem === 'back') {
+        setFocusedHeaderItem(hasPortraitSearchBar ? 'search' : 'sort');
+      } else if (focusedHeaderItem === 'search') setFocusedHeaderItem('sort');
       else if (focusedHeaderItem === 'sort' && filterCategory === 'all' && hasPortraitSearchBar)
         setFocusedHeaderItem('filter');
-      else if (focusedHeaderItem === 'back') setFocusedHeaderItem('sort');
     } else if (direction === 'up') {
       if (
         focusedHeaderItem === 'search' ||
@@ -2701,7 +2734,9 @@ function CloudScreen({ navigation, route }: any) {
             : screenHeight - (layout.bottomNavHeight + 145);
       const hintsReserve =
         isGamepadActive || Platform.isTV ? (isLandscape ? 52 : 112) : 0;
-      const topMargin = 12;
+      const topMargin = isAnyFullBleed
+        ? Math.max(layout.safeTop + (isLandscape ? 54 : 58), 64)
+        : 12;
       const bottomMargin = 14 + hintsReserve;
       const visibleH = Math.max(80, viewportH - bottomMargin);
       const currentScrollY = currentScrollOffsetRef.current || 0;
@@ -2718,7 +2753,14 @@ function CloudScreen({ navigation, route }: any) {
         });
       }
     },
-    [isLandscape, screenHeight, layout.bottomNavHeight, isGamepadActive],
+    [
+      isLandscape,
+      isAnyFullBleed,
+      layout.safeTop,
+      screenHeight,
+      layout.bottomNavHeight,
+      isGamepadActive,
+    ],
   );
 
   // Event-driven Gamepad & Remote Navigation Engine
@@ -3143,7 +3185,15 @@ function CloudScreen({ navigation, route }: any) {
             navigation.navigate('Settings');
             break;
           case 'back':
-            handleBackToHome();
+            if (
+              !isLandscape &&
+              (portraitSearchOpen || keyword.length > 0) &&
+              filterCategory === 'all'
+            ) {
+              handleClosePortraitSearch();
+            } else {
+              handleBackToHome();
+            }
             break;
         }
         return;
@@ -3736,8 +3786,6 @@ function CloudScreen({ navigation, route }: any) {
     isLandscape,
     isGamepadActive,
     portraitSearchOpen,
-    tierBadgeMeta,
-    displayTier,
     shouldHidePlayButton,
     activeCarouselSection,
     activeCarouselIndex,
@@ -3753,13 +3801,15 @@ function CloudScreen({ navigation, route }: any) {
 
   const portraitHeaderScrimOpacity = React.useRef(new Animated.Value(0)).current;
   const portraitScrolledPastHeroRef = React.useRef(false);
+  const [headerScrimMounted, setHeaderScrimMounted] = React.useState(false);
 
   React.useEffect(() => {
-    if (!isAnyFullBleed && portraitScrolledPastHeroRef.current) {
+    if (!isAnyFullBleed && (portraitScrolledPastHeroRef.current || headerScrimMounted)) {
       portraitScrolledPastHeroRef.current = false;
       portraitHeaderScrimOpacity.setValue(0);
+      setHeaderScrimMounted(false);
     }
-  }, [isAnyFullBleed, portraitHeaderScrimOpacity]);
+  }, [isAnyFullBleed, headerScrimMounted, portraitHeaderScrimOpacity]);
 
   const handleGridScroll = React.useCallback(
     (e: any) => {
@@ -3770,11 +3820,18 @@ function CloudScreen({ navigation, route }: any) {
         const passed = y > threshold;
         if (passed !== portraitScrolledPastHeroRef.current) {
           portraitScrolledPastHeroRef.current = passed;
+          if (passed) {
+            setHeaderScrimMounted(true);
+          }
           Animated.timing(portraitHeaderScrimOpacity, {
             toValue: passed ? 1 : 0,
             duration: 180,
             useNativeDriver: true,
-          }).start();
+          }).start(({ finished }) => {
+            if (finished && !portraitScrolledPastHeroRef.current) {
+              setHeaderScrimMounted(false);
+            }
+          });
         }
       }
     },
@@ -4143,7 +4200,7 @@ function CloudScreen({ navigation, route }: any) {
                   paddingTop: Math.max(layout.safeTop + 6, 14),
                 },
               ]}>
-              {isPortraitFullBleed && (
+              {isPortraitFullBleed && headerScrimMounted && (
                 <Animated.View
                   pointerEvents="none"
                   renderToHardwareTextureAndroid={true}
@@ -4303,7 +4360,7 @@ function CloudScreen({ navigation, route }: any) {
                     style={({ pressed, focused }: any) => [
                       styles.portraitSearchIconBtn,
                       isLight && styles.iconPillButtonLight,
-                      focused && [
+                      (isBackFocused || focused) && [
                         styles.pillButtonFocused,
                         { borderColor: isLight ? primary : '#FFFFFF' },
                       ],
@@ -4449,7 +4506,7 @@ function CloudScreen({ navigation, route }: any) {
                 paddingBottom: isLandscape ? 6 : 10,
               },
             ]}>
-            {isLandscapeFullBleed && (
+            {isLandscapeFullBleed && headerScrimMounted && (
               <Animated.View
                 pointerEvents="none"
                 renderToHardwareTextureAndroid={true}
@@ -4653,7 +4710,15 @@ function CloudScreen({ navigation, route }: any) {
                       <Icon
                         source="magnify"
                         size={16}
-                        color={keyword || isSearchInputFocused ? primary : isLight ? '#6B7280' : '#8b949e'}
+                        color={
+                          keyword || isSearchInputFocused
+                            ? primary
+                            : isLandscapeFullBleed
+                              ? '#C9D1D9'
+                              : isLight
+                                ? '#6B7280'
+                                : '#8b949e'
+                        }
                       />
                       <TextInput
                         ref={searchInputRef}
@@ -4663,7 +4728,13 @@ function CloudScreen({ navigation, route }: any) {
                         onBlur={() => setIsSearchInputFocused(false)}
                         onSubmitEditing={() => Keyboard.dismiss()}
                         placeholder={t('Find games')}
-                        placeholderTextColor={isLight ? '#6B7280' : '#8b949e'}
+                        placeholderTextColor={
+                          isLandscapeFullBleed
+                            ? '#A0A8B4'
+                            : isLight
+                              ? '#6B7280'
+                              : '#8b949e'
+                        }
                         returnKeyType="search"
                         autoCorrect={false}
                         autoCapitalize="none"
@@ -4671,7 +4742,7 @@ function CloudScreen({ navigation, route }: any) {
                         style={[
                           styles.searchBarInput,
                           styles.searchBarTextLandscape,
-                          isLight
+                          isLight && !isLandscapeFullBleed
                             ? styles.searchBarTextActiveLight
                             : styles.searchBarTextActive,
                         ]}
@@ -4685,7 +4756,13 @@ function CloudScreen({ navigation, route }: any) {
                           <Icon
                             source="close-circle"
                             size={16}
-                            color={isLight ? '#6B7280' : '#8b949e'}
+                            color={
+                              isLandscapeFullBleed
+                                ? '#C9D1D9'
+                                : isLight
+                                  ? '#6B7280'
+                                  : '#8b949e'
+                            }
                           />
                         </Pressable>
                       )}
@@ -4696,7 +4773,7 @@ function CloudScreen({ navigation, route }: any) {
                         <View
                           style={[
                             styles.searchGroupDivider,
-                            isLight && styles.searchGroupDividerLight,
+                            isLight && !isLandscapeFullBleed && styles.searchGroupDividerLight,
                           ]}
                         />
                         <Pressable
@@ -4722,9 +4799,11 @@ function CloudScreen({ navigation, route }: any) {
                             color={
                               sortBy !== 'relevance'
                                 ? primary
-                                : isLight
-                                  ? '#374151'
-                                  : '#D1D5DB'
+                                : isLandscapeFullBleed
+                                  ? '#E5E7EB'
+                                  : isLight
+                                    ? '#374151'
+                                    : '#D1D5DB'
                             }
                           />
                         </Pressable>
@@ -4752,9 +4831,11 @@ function CloudScreen({ navigation, route }: any) {
                             color={
                               filterCategory !== 'all'
                                 ? primary
-                                : isLight
-                                  ? '#374151'
-                                  : '#D1D5DB'
+                                : isLandscapeFullBleed
+                                  ? '#E5E7EB'
+                                  : isLight
+                                    ? '#374151'
+                                    : '#D1D5DB'
                             }
                           />
                         </Pressable>
