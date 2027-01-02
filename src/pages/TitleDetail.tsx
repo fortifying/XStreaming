@@ -33,6 +33,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useDispatch, useSelector} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 import {useIsFocused} from '@react-navigation/native';
+import {enableSystemRotationSuggestions} from '../utils/orientation';
 
 import Spinner from '../components/Spinner';
 import PrimaryPlayButton from '../components/TitleDetail/PrimaryPlayButton';
@@ -305,6 +306,12 @@ function TitleDetail({navigation, route}: any) {
   const starScaleAnim = React.useRef(new Animated.Value(1)).current;
 
   const isScreenFocused = useIsFocused();
+
+  React.useEffect(() => {
+    if (!Platform.isTV && isScreenFocused) {
+      enableSystemRotationSuggestions();
+    }
+  }, [isScreenFocused]);
 
   const isLandscape = screenWidth > screenHeight;
   const isCompactHeight = isLandscape && screenHeight < 500;

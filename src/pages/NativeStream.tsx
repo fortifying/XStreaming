@@ -809,7 +809,11 @@ export function NativeStreamScreenBase({
     });
 
     const handleDeviceOrientationChange = (orientation: string) => {
-      if (portraitMode) {
+      if (
+        portraitMode ||
+        shouldRestoreOrientationRef.current ||
+        isRequestExit.current
+      ) {
         return;
       }
 
@@ -843,7 +847,10 @@ export function NativeStreamScreenBase({
         );
       }
 
-      if (shouldRestoreOrientationRef.current) {
+      if (!Platform.isTV) {
+        shouldRestoreOrientationRef.current = false;
+        Orientation.unlockAllOrientations();
+      } else if (shouldRestoreOrientationRef.current) {
         applyScreenOrientation(returnOrientationRef.current);
         shouldRestoreOrientationRef.current = false;
       } else {
@@ -863,6 +870,10 @@ export function NativeStreamScreenBase({
   }, [clearOrientationTimers]);
 
   const restorePreviousOrientation = React.useCallback(() => {
+    if (!Platform.isTV) {
+      Orientation.unlockAllOrientations();
+      return;
+    }
     applyScreenOrientation(returnOrientationRef.current);
   }, []);
 
