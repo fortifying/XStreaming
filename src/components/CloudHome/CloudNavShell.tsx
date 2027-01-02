@@ -5,7 +5,7 @@ import {useTranslation} from 'react-i18next';
 import XboxLogo from '../XboxLogo';
 import {CLOUD_PALETTE, CloudLayoutMetrics} from './layoutMetrics';
 
-export type CloudNavKey = 'home' | 'gamepass' | 'library' | 'friends' | 'more';
+export type CloudNavKey = 'home' | 'gamepass' | 'favorites' | 'friends' | 'more';
 
 interface NavItemDef {
   key: CloudNavKey;
@@ -31,11 +31,11 @@ const PRIMARY_NAV_ITEMS: NavItemDef[] = [
     iconActive: 'gamepad-square',
   },
   {
-    key: 'library',
-    labelKey: 'Library',
-    fallbackLabel: 'Library',
-    icon: 'bookshelf',
-    iconActive: 'bookshelf',
+    key: 'favorites',
+    labelKey: 'Stars',
+    fallbackLabel: 'Favorites',
+    icon: 'bookmark-multiple-outline',
+    iconActive: 'bookmark-multiple',
   },
   {
     key: 'friends',

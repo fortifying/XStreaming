@@ -1578,7 +1578,7 @@ function TitleDetail({navigation, route}: any) {
                 pressed && styles.btnPressed,
               ]}>
               <Icon
-                source={isStar ? 'bookmark' : 'bookmark-outline'}
+                source={isStar ? 'bookmark-multiple' : 'bookmark-multiple-outline'}
                 size={18}
                 color={isStar ? primaryColor : ui.textPrimary}
               />
@@ -1737,7 +1737,7 @@ function TitleDetail({navigation, route}: any) {
                 pressed && styles.btnPressed,
               ]}>
               <Icon
-                source={isStar ? 'bookmark' : 'bookmark-outline'}
+                source={isStar ? 'bookmark-multiple' : 'bookmark-multiple-outline'}
                 size={21}
                 color={isStar ? primaryColor : ui.textPrimary}
               />
